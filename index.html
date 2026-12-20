@@ -76,6 +76,7 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 .rc div{flex:1}.rc small{color:var(--dim);display:block}
 .rc button,#craft>button{font:600 15px "Pixelify Sans",monospace;color:#1b130b;background:var(--gold);border:2px solid #000;min-height:40px;padding:0 12px;cursor:pointer}
 .rc button:disabled{background:#5a4c3a;color:#8d7d65}
+.rc.sel{outline:2px solid var(--gold);outline-offset:-2px}
 #craft>button{margin-top:10px;width:100%;background:#3a2e22;color:var(--ink)}
 </style>
 <div id="craft" class="pn"><h2>Camp crafting</h2><div id="rcs"></div><button id="craftX">Close</button></div>
@@ -102,9 +103,10 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
     <li><b>Tap again</b>Chain a 3-hit sword combo</li>
     <li><b>Hold attack</b>Charge a spinning heavy strike</li>
     <li><b>K / right-click</b>Dodge roll (on horseback: charge)</li>
+    <li><b>Controller</b>A attack · B roll · X ride · Y whistle · LB/RB items · LT sprint · Start craft</li>
     <li><b>C · Z · M</b>Craft · zoom · mute</li>
   </ul>
-  <p>Chop trees for wood, mine rocks for stone, slay slimes and scarabs for gel and chitin. Rest by fire to heal.</p>
+  <p>Chop trees for wood, mine rocks for stone, slay slimes and scarabs for gel and chitin. Swim across deep water. Rest by fire to heal.</p>
   <button id="go">Ride out</button> <button id="newg" style="display:none;margin-top:8px;font:600 15px 'Pixelify Sans',monospace;color:var(--ink);background:#3a2e22;border:2px solid #000;padding:10px 16px">New journey</button>
 </div></div>
 
@@ -648,7 +650,7 @@ function buildKnight() {
   tools.torch = piv(hold); M(CYL, mats.woodD, tools.torch, [0, 0.25, 0], [0.03, 0.55, 0.03]); M(CYL, mats.iron, tools.torch, [0, 0.52, 0], [0.05, 0.08, 0.05]); const tf = M(CONE, mats.flameB, tools.torch, [0, 0.66, 0], [0.07, 0.24, 0.07]); tf.castShadow = false; M(CONE, mats.flameC, tools.torch, [0, 0.62, 0], [0.035, 0.13, 0.035]).castShadow = false;
   tools.torch.userData.flame = tf;
   for (const k in tools) tools[k].visible = false;
-  return { root, hips, torso, head, cape, plume: [pl1, pl2], arms, legs, tools, tf };
+  return { root, hips, torso, head, cape, plume: [pl1, pl2], arms, legs, tools, tf, hold };
 }
 function buildHorse() {
   const root = new THREE.Group();
@@ -751,6 +753,9 @@ const slashV = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.45, 18, 1, 0.8, 2.6
 slashV.visible = false; slashV.renderOrder = 4; scene.add(slashV);
 const slashR = new THREE.Mesh(new THREE.RingGeometry(1.3, 2.5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff3c8', transparent: true, depthWrite: false, side: THREE.DoubleSide }));
 slashR.visible = false; slashR.renderOrder = 4; scene.add(slashR); let slashRT = 0;
+slash.rotation.order = 'YXZ';
+const slashS = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.9, 6).rotateX(Math.PI / 2).translate(0, 0, 1.35), new THREE.MeshBasicMaterial({ color: '#fffbe8', transparent: true, depthWrite: false }));
+slashS.visible = false; slashS.renderOrder = 4; scene.add(slashS);
 
 // ================= LIGHTS =================
 const sun = new THREE.DirectionalLight('#ffffff', 2.3); sun.castShadow = true;
@@ -866,7 +871,7 @@ const skyCol = new THREE.Color();
 const _v2 = new THREE.Vector2();
 function render() {
   placeCameras();
-  const fx = [water, grass, parts.mesh, slash, slashV, slashR, prints.mesh, rain.mesh];
+  const fx = [water, grass, parts.mesh, slash, slashV, slashR, slashS, prints.mesh, rain.mesh];
   const rainOn = rain.mesh.visible;
   for (const o of fx) o.visible = false;
   renderer.clippingPlanes = [clipPlane];
@@ -879,7 +884,7 @@ function render() {
   renderer.copyFramebufferToTexture(_v2, refrTexU.value);
   // pass B: water (refracting pass A) + effects
   let vis = scene.children.map(o => o.visible); scene.children.forEach(o => { if (!o.isLight) o.visible = false; });
-  water.visible = parts.mesh.visible = true; slash.visible = slashT > 0 && !slashVert; slashV.visible = slashT > 0 && slashVert; slashR.visible = slashRT > 0; rain.mesh.visible = rainOn;
+  water.visible = parts.mesh.visible = true; slash.visible = slashT > 0 && !slashVert && !slashStab; slashV.visible = slashT > 0 && slashVert; slashS.visible = slashT > 0 && slashStab; slashR.visible = slashRT > 0; rain.mesh.visible = rainOn;
   renderer.autoClear = false; renderer.render(scene, cam); renderer.autoClear = true;
   scene.children.forEach((o, i) => o.visible = vis[i]);
   // normals: generic override pass, then special meshes (flat terrain, wind-swayed trees)
@@ -908,6 +913,7 @@ const rain = (() => {
 const SLOTS = ['sword', 'axe', 'pick', 'torch', 'campfire', 'salve', 'whistle'];
 const NAMES = { sword: 'Sword', axe: 'Axe', pick: 'Pickaxe', torch: 'Torch', campfire: 'Campfire', salve: 'Salve', whistle: 'Whistle' };
 let state = { inv: { wood: 0, stone: 0, gel: 0, chitin: 0, torch: 3, campfire: 1, salve: 1 }, slot: 0, hp: 100, st: 100, t: 0.31, day: 1, swordLv: 1, px: 3, pz: 5, mounted: false };
+let slashStab = false, slashTilt = 0, padRun = false; const padMv = new THREE.Vector2();
 let time = 0, slashT = 0, slashVert = false, slashFlip = false, hitStop = 0, gust = 0;
 const mkKin = (x, z, f) => ({ px: x, pz: z, vx: 0, vz: 0, fa: 0, ra: 0, yr: 0, pf: f, sp: 0 });
 const P = { roll: 0, iframe: 0, charge: -1, stT: 1, exhausted: false, mountAnim: null, spin: 0, pos: new V3(state.px, 0, state.pz), vel: new V3(), face: Math.PI, ph: 0, atk: -1, atkDur: 0.35, atkHit: false, atkTool: 'sword', combo: 0, lastSwingEnd: -9, lastTool: '', inv: 0, dead: 0, rip: 0, flinch: 0, lunge: 0, look: 0, lookTo: 0, lookT: 2, kin: mkKin(3, 5, Math.PI) };
@@ -928,7 +934,7 @@ function blendPose(list, a) {
     o.rotation.set(q.x, q.y, q.z); o.position.y = q.py;
   }
 }
-const KB = [knight.hips, knight.torso, knight.head, ...knight.arms.flatMap(a => [a.sh, a.el]), ...knight.legs.flatMap(l => [l.hp, l.kn])];
+const KB = [knight.hips, knight.torso, knight.head, knight.hold, ...knight.arms.flatMap(a => [a.sh, a.el]), ...knight.legs.flatMap(l => [l.hp, l.kn, l.boot])];
 const HB = [horse.neck, horse.head, ...horse.legs.flatMap(l => [l.hip, l.kn, l.ft])];
 function kin(k, x, z, face, dt) {
   if (dt <= 0) return;
@@ -1054,6 +1060,42 @@ let started = TEST;
 function startGame() { if (started) return; started = true; SFX.init(); $('intro').style.display = 'none'; }
 $('intro').addEventListener('pointerdown', e => { e.preventDefault(); startGame(); });
 
+// ================= GAMEPAD =================
+const GP = { prev: [], sel: 0, was: false };
+function activePad() { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps) if (p && p.connected) return p; return null; }
+function rumble(ms, s, w) { try { const gp = activePad(); gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: w }); } catch (e) {} }
+addEventListener('gamepadconnected', () => toast('Controller connected'));
+function pollPad() {
+  const gp = activePad(); if (!gp) { if (GP.was) { padMv.set(0, 0); padRun = false; if (GP.act) { actHeld = false; GP.act = false; } } GP.was = false; return; }
+  GP.was = true;
+  const dz = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
+  const b = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5)), e = i => b(i) && !GP.prev[i];
+  const any = gp.buttons.some((x, i) => b(i)) || Math.abs(gp.axes[0] || 0) > 0.5 || Math.abs(gp.axes[1] || 0) > 0.5;
+  if (any && !started) { SFX.init(); startGame(); }
+  const craftOpen = $('craft').style.display === 'block';
+  if (craftOpen) {
+    padMv.set(0, 0); padRun = false;
+    if (e(13) || ((gp.axes[1] || 0) > 0.6 && !GP.ax)) { GP.sel = (GP.sel + 1) % RECIPES.length; renderCraft(); }
+    if (e(12) || ((gp.axes[1] || 0) < -0.6 && !GP.ax)) { GP.sel = (GP.sel + RECIPES.length - 1) % RECIPES.length; renderCraft(); }
+    GP.ax = Math.abs(gp.axes[1] || 0) > 0.6;
+    if (e(0)) { const btn = $('rcs').querySelector(`button[data-r="${GP.sel}"]`); if (btn && !btn.disabled) btn.click(); }
+    if (e(1) || e(9)) toggleCraft();
+  } else {
+    padMv.set(dz(gp.axes[0] || 0), dz(gp.axes[1] || 0));
+    padRun = b(6) || b(10);
+    const atk = b(0) || b(7);
+    if (atk && !GP.act) { actHeld = true; press(); GP.act = true; } else if (!atk && GP.act) { actHeld = false; GP.act = false; }
+    if (e(1)) doDodge();
+    if (e(2)) toggleMount();
+    if (e(3)) useWhistle();
+    if (e(4) || e(14)) selectSlot((state.slot + SLOTS.length - 1) % SLOTS.length);
+    if (e(5) || e(15)) selectSlot((state.slot + 1) % SLOTS.length);
+    if (e(9)) { GP.sel = 0; toggleCraft(); }
+    if (e(8)) cycleZoom();
+  }
+  GP.prev = gp.buttons.map((x, i) => b(i));
+}
+
 // ================= UI =================
 function icon(draw) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d');
   const R = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); }; const Px = (a, b, col) => R(a, b, 1, 1, col);
@@ -1086,7 +1128,7 @@ const RECIPES = [
 ];
 function canCraft(r) { if (r.k === 'sword2' && state.swordLv > 1) return false; return Object.entries(r.need).every(([k, v]) => state.inv[k] >= v); }
 function renderCraft() {
-  $('rcs').innerHTML = RECIPES.map((r, i) => `<div class="rc"><img src="${ICONS[r.k]}" alt=""><div><b>${r.name}</b><small>${Object.entries(r.need).map(([k, v]) => `${v} ${k}`).join(' · ')} — ${r.desc}</small></div><button data-r="${i}" ${canCraft(r) ? '' : 'disabled'}>${r.k === 'sword2' && state.swordLv > 1 ? 'Done' : 'Craft'}</button></div>`).join('');
+  $('rcs').innerHTML = RECIPES.map((r, i) => `<div class="rc${GP.was && i === GP.sel ? ' sel' : ''}"><img src="${ICONS[r.k]}" alt=""><div><b>${r.name}</b><small>${Object.entries(r.need).map(([k, v]) => `${v} ${k}`).join(' · ')} — ${r.desc}</small></div><button data-r="${i}" ${canCraft(r) ? '' : 'disabled'}>${r.k === 'sword2' && state.swordLv > 1 ? 'Done' : 'Craft'}</button></div>`).join('');
   $('rcs').querySelectorAll('button').forEach(b => b.onclick = () => { const r = RECIPES[+b.dataset.r]; if (!canCraft(r)) return; for (const [k, v] of Object.entries(r.need)) state.inv[k] -= v; if (r.k === 'sword2') { state.swordLv = 2; recolorSword(); } else state.inv[r.k]++; toast('Crafted ' + r.name); SFX.pickup(); refreshUI(); renderCraft(); });
 }
 function toggleCraft() { const c = $('craft'); const open = c.style.display !== 'block'; c.style.display = open ? 'block' : 'none'; if (open) renderCraft(); SFX.click(); }
@@ -1121,13 +1163,14 @@ function toggleMount() {
   else toast('Your horse is too far. Use the whistle (7).');
 }
 function mountNow(quiet) {
-  state.mounted = true; horse.seat.add(knight.root); knight.root.position.set(0, -0.9, 0); knight.root.rotation.set(0, 0, 0); P.kin = mkKin(HS.pos.x, HS.pos.z, HS.face);
+  P.swim = false; P.swimY = 0; state.mounted = true; horse.seat.add(knight.root); knight.root.position.set(0, -0.9, 0); knight.root.rotation.set(0, 0, 0); P.kin = mkKin(HS.pos.x, HS.pos.z, HS.face);
   if (quiet) return; toast('Mounted — gallop!'); if (Math.random() < 0.5) { HS.rear = 1.25; SFX.neigh(HS.pos); } else SFX.snort(HS.pos);
 }
 function exhaustedFlash() { P.flashT = 0.35; }
 function doDodge() {
   if (!started || P.dead || P.mountAnim) return;
   if (state.mounted) { if (HS.charge <= 0 && state.st >= 25 && HS.rear <= 0) { HS.charge = 1.2; state.st -= 28; P.stT = 0; SFX.neigh(HS.pos); shake = Math.max(shake, 0.15); toast('Charge!'); } else if (state.st < 25) exhaustedFlash(); return; }
+  if (P.swim) { if (state.st < 15 || P.exhausted) { exhaustedFlash(); return; } const iv0 = inputVec(); const d0 = iv0.lengthSq() > 0.04 ? new V3(iv0.x, 0, iv0.y).normalize() : fwd(P.face); P.vel.addScaledVector(d0, 5); P.face = Math.atan2(d0.x, d0.z); state.st -= 15; P.stT = 0; addRipple(P.pos.x, P.pos.z, 1); burst(P.pos.x, 0.05, P.pos.z, 10, [0.92, 0.97, 1], 2, 2.5, 0.5); SFX.step('water', P.pos, true); return; }
   if (P.roll > 0) return; if (state.st < 18 || P.exhausted) { exhaustedFlash(); return; }
   const iv = inputVec(); const dir = iv.lengthSq() > 0.04 ? new V3(iv.x, 0, iv.y).normalize() : fwd(P.face);
   P.roll = 0.42; P.rollDir = dir; P.face = Math.atan2(dir.x, dir.z); P.iframe = 0.34; P.dodgeMsg = false; P.atk = -1; P.charge = -1; state.st -= 22; P.stT = 0;
@@ -1144,8 +1187,21 @@ function resolveSpin() {
   hitStop = Math.max(hitStop, hits ? 0.12 : 0.04); shake = Math.max(shake, 0.32);
 }
 function useWhistle() { HS.called = true; HS.idle = null; toast('You whistle for your horse'); SFX.whistle(); for (let i = 0; i < 5; i++) parts.emit(P.pos.x, P.pos.y + 2, P.pos.z, (Math.random() - 0.5), 1.5, (Math.random() - 0.5), 0.8, [1, 1, 0.8], 1, 0); }
+const SWINGS = {
+  slashR: { rx: [-1.4, -1.4, -1.45], rz: [0.3, 0.85, -0.1], ex: [-0.4, -0.6, -0.1], ty: [0, -1.0, 1.2], tx: [0.05, 0, 0.12], arc: 'h' },
+  slashL: { rx: [-1.4, -1.5, -1.4], rz: [0.1, -0.3, 0.9], ex: [-0.5, -1.4, -0.1], ty: [0, 1.0, -1.2], tx: [0.05, 0, 0.1], arc: 'hf' },
+  diag: { rx: [-1.2, -2.7, -0.6], rz: [0.3, 0.7, -0.2], ex: [-0.3, -0.9, -0.1], ty: [0, -0.7, 0.9], tx: [0, -0.1, 0.3], arc: 'd' },
+  rise: { rx: [-0.8, -0.5, -2.6], rz: [0.2, -0.4, 0.6], ex: [-0.4, -0.8, -0.1], ty: [0, 0.8, -0.7], tx: [0.1, 0.2, -0.1], arc: 'r' },
+  thrust: { rx: [-1.3, -1.2, -1.6], rz: [0.2, 0.3, 0.05], ex: [-0.4, -1.7, 0], ty: [0, -0.4, 0.15], tx: [0, -0.15, 0.32], arc: 's', lunge: 7 },
+  slam: { rx: [-1.0, -3.0, -0.35], rz: [0.2, 0.1, 0.1], ex: [-0.3, -0.9, -0.05], ty: [0, 0, 0], tx: [0, -0.2, 0.45], arc: 'v', lunge: 8, two: true },
+  axe: { rx: [-1.0, -1.2, -1.3], rz: [0.2, 0.2, 0.2], ex: [-0.5, -0.7, -0.15], ty: [0, -1.25, 0.4], tx: [0, -0.05, 0.15], hz: Math.PI / 2, two: true, dip: 0.04 },
+  pick: { rx: [-0.9, -3.05, -0.25], rz: [0.15, 0.05, 0.05], ex: [-0.4, -0.7, 0], ty: [0, 0, 0], tx: [0, -0.25, 0.55], two: true, dip: 0.12 },
+};
+const COMBOS = [['slashR', 'slashL', 'slam'], ['diag', 'rise', 'thrust']];
+function showArc(a) { slashT = 0.2; slashVert = a === 'v'; slashStab = a === 's'; slashFlip = a === 'hf' || a === 'r'; slashTilt = a === 'd' ? -0.7 : a === 'r' ? 0.7 : 0; }
 function startAction() {
   const s = SLOTS[state.slot];
+  if (P.swim && !state.mounted && s !== 'whistle') { if (time - (P.swimMsg || 0) > 2.5) { toast('You can\'t use that while swimming'); P.swimMsg = time; } return; }
   if (s === 'torch' || s === 'campfire') {
     if (state.inv[s] <= 0) { toast(`No ${s}es — craft more (C)`); return; }
     const f = state.mounted ? HS.face : P.face; const base = state.mounted ? HS.pos : P.pos; const at = base.clone().add(fwd(f).multiplyScalar(state.mounted ? 2.2 : 1.4));
@@ -1154,8 +1210,8 @@ function startAction() {
   }
   if (s === 'salve') { if (state.inv.salve <= 0) { toast('No salve — craft from 2 gel'); return; } if (state.hp >= 100) { toast('Already at full health'); return; } state.inv.salve--; state.hp = Math.min(100, state.hp + 45); floatText(P.pos.clone().setY(P.pos.y + 2.4), '+45', '#7cf08a'); burst(P.pos.x, P.pos.y + 1, P.pos.z, 16, [0.5, 1, 0.5], 1, 2, 0.8, 1, 0); SFX.gulp(); refreshUI(); return; }
   if (s === 'whistle') { useWhistle(); return; }
-  if (s === 'sword') { P.combo = (time - P.lastSwingEnd < 0.45 && P.combo < 2 && P.lastTool === 'sword') ? P.combo + 1 : 0; P.atkDur = [0.3, 0.3, 0.5][P.combo]; state.st = Math.max(0, state.st - (P.combo === 2 ? 9 : 5)); P.stT = 0; }
-  else { P.combo = 0; P.atkDur = 0.46; }
+  if (s === 'sword') { P.combo = (time - P.lastSwingEnd < 0.45 && P.combo < 2 && P.lastTool === 'sword') ? P.combo + 1 : 0; if (P.combo === 0) P.cset = Math.random() < 0.5 ? 0 : 1; P.kind = COMBOS[P.cset][P.combo]; if (P.combo === 0 && P.sprinting && !state.mounted) P.kind = 'thrust'; P.atkDur = P.combo === 2 ? 0.48 : 0.32; state.st = Math.max(0, state.st - (P.combo === 2 ? 9 : 5)); P.stT = 0; }
+  else { P.combo = 0; P.kind = s; P.atkDur = s === 'pick' ? 0.55 : 0.5; }
   P.atk = 0.0001; P.atkTool = s; P.lastTool = s; P.atkHit = false; P.swished = false; P.lunged = false;
   const base = state.mounted ? HS.pos : P.pos; let best = null, bd = 3.4;
   for (const e of enemies) { if (e.dying) continue; const d = e.pos.distanceTo(base); if (d < bd) { bd = d; best = e; } }
@@ -1164,13 +1220,13 @@ function startAction() {
 function resolveHit() {
   const tool = P.atkTool; const base = state.mounted ? HS.pos : P.pos; const f = state.mounted ? HS.face : P.face; const dir = fwd(f);
   const fin = tool === 'sword' && P.combo === 2;
-  const reach = (tool === 'sword' ? 2.3 : 1.9) + (state.mounted ? 0.9 : 0) + (fin ? 0.5 : 0);
+  const reach = (tool === 'sword' ? 2.3 : 1.9) + (state.mounted ? 0.9 : 0) + (fin ? 0.5 : 0) + (P.kind === 'thrust' ? 0.4 : 0);
   let hits = 0;
   for (const e of enemies) {
     if (e.dying || e.dead) continue;
     const d = e.pos.clone().sub(base); d.y = 0; const dist = d.length(); if (dist > reach + e.r) continue;
-    if (dist > 0.6 && d.normalize().dot(dir) < (tool === 'sword' && !fin ? -0.1 : 0.25)) continue;
-    const dmg = tool === 'sword' ? state.swordLv * (fin ? 2 : 1) : 1; hurtEnemy(e, dmg, d.lengthSq() ? d : dir.clone(), fin); hits++;
+    if (dist > 0.6 && d.normalize().dot(dir) < (P.kind === 'thrust' ? 0.55 : tool === 'sword' && !fin ? -0.1 : 0.25)) continue;
+    const dmg = tool === 'sword' ? state.swordLv * (fin ? 2 : 1) : 1; hurtEnemy(e, dmg, d.lengthSq() ? d : dir.clone(), fin); hits++; rumble(fin ? 140 : 70, fin ? 0.6 : 0.2, fin ? 0.8 : 0.5);
   }
   if (hits) { hitStop = Math.max(hitStop, fin ? 0.11 : 0.06); shake = Math.max(shake, fin ? 0.3 : 0.14); }
   if (tool === 'axe') {
@@ -1214,7 +1270,7 @@ function updateFalls(dt) {
       if (f.ang >= 1.45) {
         f.ang = 1.45;
         if (f.bounces === 0) {
-          const p = f.g.position; shake = Math.max(shake, 0.4); SFX.crash(p);
+          const p = f.g.position; shake = Math.max(shake, 0.4); SFX.crash(p); rumble(220, 0.5, 0.3);
           for (let k = 0; k < 16; k++) { const d = Math.random() * f.h, x = p.x + f.dir.x * d, z = p.z + f.dir.z * d; burst(x, getH(x, z) + 0.2, z, 2, [0.78, 0.68, 0.52], 2.5, 1.4, 0.9, 1, -4); }
           const tx = p.x + f.dir.x * f.h * 0.75, tz = p.z + f.dir.z * f.h * 0.75; burst(tx, getH(tx, tz) + 0.9, tz, 34, f.col, 4, 3, 1.3, 1, -3);
           for (let k = 0; k < 14; k++) leaf(tx + (Math.random() - 0.5) * 3, getH(tx, tz) + 1 + Math.random() * 1.5, tz + (Math.random() - 0.5) * 3, 0.5);
@@ -1338,7 +1394,7 @@ function hurtPlayer(d, dir) {
   if (P.inv > 0 || P.dead || P.mountAnim) return; state.hp -= d; P.inv = 0.7; P.flinch = 0.3; shake = 0.25; hitStop = Math.max(hitStop, 0.05); $('hurt').style.opacity = 1; setTimeout(() => $('hurt').style.opacity = 0, 180);
   const base = state.mounted ? HS.pos : P.pos; floatText(base.clone().setY(base.y + 2.4), '-' + d, '#ff7a6a');
   if (!state.mounted) P.vel.addScaledVector(dir, 7);
-  burst(base.x, base.y + 1.2, base.z, 10, [0.9, 0.25, 0.2], 2.5, 2, 0.5); SFX.hurt();
+  burst(base.x, base.y + 1.2, base.z, 10, [0.9, 0.25, 0.2], 2.5, 2, 0.5); SFX.hurt(); rumble(200, 0.8, 0.4);
   if (state.hp <= 0) { state.hp = 0; P.dead = 2.2; $('dead').style.display = 'grid'; if (state.mounted) toggleMount(); }
   refreshUI();
 }
@@ -1563,7 +1619,7 @@ function updateSky() {
 
 // ================= UPDATE =================
 function inputVec() {
-  const v = new THREE.Vector2(mv.x, mv.y);
+  const v = new THREE.Vector2(mv.x + padMv.x, mv.y + padMv.y);
   if (keys.KeyA || keys.ArrowLeft) v.x -= 1; if (keys.KeyD || keys.ArrowRight) v.x += 1; if (keys.KeyW || keys.ArrowUp) v.y -= 1; if (keys.KeyS || keys.ArrowDown) v.y += 1;
   if (v.length() > 1) v.normalize(); return v;
 }
@@ -1590,7 +1646,7 @@ function update(dt) {
   updateSky();
   gust = smooth(0.3, 0.85, vnoise(time * 0.2, 7.7)) * (0.55 + 0.45 * vnoise(time * 0.05, 1.3)); gust = clamp(gust + WX.wind * 0.85 + WX.rain * 0.2, 0, 1); U.uGust.value = gust;
   const iv = started && !P.dead ? inputVec() : new THREE.Vector2();
-  const run = keys.ShiftLeft || keys.ShiftRight || runHeld;
+  const run = keys.ShiftLeft || keys.ShiftRight || runHeld || padRun;
   if (P.inv > 0) P.inv -= dt; if (P.flinch > 0) P.flinch -= dt; if (P.lunge > 0) P.lunge -= dt;
   if (P.dead > 0) { P.dead -= dt; if (P.dead <= 0) { P.dead = 0; state.hp = 100; P.pos.set(3, 0, 5); P.vel.set(0, 0, 0); P.kin = mkKin(3, 5, P.face); for (const e of enemies) { e.dead = true; scene.remove(e.root); } $('dead').style.display = 'none'; refreshUI(); } }
 
@@ -1610,7 +1666,7 @@ function update(dt) {
     } else { if (P.charge >= 0.6 && state.st >= 8) startSpin(); P.charge = -1; }
   } else if (P.atk < 0 && started && !P.dead) {
     if (actPress) { actPress = false; startAction(); }
-    else if (actHeld) { if (swordSel) { if (time - actPressT > 0.28 && state.st > 10) P.charge = 0; } else startAction(); }
+    else if (actHeld) { if (swordSel) { if (time - actPressT > 0.28 && state.st > 10 && !P.swim) P.charge = 0; } else startAction(); }
   }
   if (P.atk >= 0) {
     P.atk += dt; const u = P.atk / P.atkDur;
@@ -1618,10 +1674,10 @@ function update(dt) {
   }
   if (P.atk >= 0 && P.atkTool !== 'spin') {
     const u = P.atk / P.atkDur;
-    if (P.atkTool === 'sword' && !P.swished && u > 0.22) { P.swished = true; SFX.swish(P.combo); slashT = 0.2; slashVert = P.combo === 2; slashFlip = P.combo === 1; }
-    if ((P.atkTool === 'axe' || P.atkTool === 'pick') && !P.swished && u > 0.4) { P.swished = true; SFX.swish(1); }
-    if (P.atkTool === 'sword' && P.combo === 2 && !P.lunged && u > 0.3 && !state.mounted) { P.lunged = true; P.lunge = 0.16; P.vel.addScaledVector(fwd(P.face), 8); }
-    if (!P.atkHit && u > (P.atkTool === 'sword' ? (P.combo === 2 ? 0.5 : 0.42) : 0.55)) { P.atkHit = true; resolveHit(); }
+    const SK = SWINGS[P.kind];
+    if (SK && !P.swished && u > 0.3) { P.swished = true; SFX.swish(P.atkTool === 'sword' ? (P.combo === 2 ? 2 : 0) : 1); if (P.atkTool === 'sword') showArc(SK.arc); }
+    if (SK && SK.lunge && !P.lunged && u > 0.3 && !state.mounted) { P.lunged = true; P.lunge = 0.16; P.vel.addScaledVector(fwd(P.face), SK.lunge); }
+    if (!P.atkHit && u > 0.45) { P.atkHit = true; resolveHit(); }
     if (u >= 1) { P.atk = -1; P.lastSwingEnd = time; }
   }
 
@@ -1648,15 +1704,17 @@ function update(dt) {
     if (HS.charge > 0) for (let k = 0; k < 2; k++) { const a = Math.random() * TAU; parts.emit(HS.pos.x + Math.cos(a) * 1.2, HS.pos.y + 0.6 + Math.random() * 1.4, HS.pos.z + Math.sin(a) * 1.2, -Math.sin(HS.face) * 14, 0, -Math.cos(HS.face) * 14, 0.12, [1, 1, 0.95], 1, 0); }
   } else {
     const depth = -getH(P.pos.x, P.pos.z);
-    const sprint = run && !P.exhausted && want.lengthSq() > 0.01 && P.charge < 0;
+    if (!P.swim && depth > 1.0 && !P.mountAnim) { P.swim = true; P.atk = -1; P.charge = -1; burst(P.pos.x, 0.05, P.pos.z, 12, [0.92, 0.97, 1], 2, 3, 0.5); addRipple(P.pos.x, P.pos.z, 1.1); SFX.step('water', P.pos, true); }
+    else if (P.swim && depth < 0.85) P.swim = false;
+    const sprint = run && !P.exhausted && want.lengthSq() > 0.01 && P.charge < 0; P.sprinting = sprint;
     if (sprint) { state.st -= 16 * dt; P.stT = 0; }
-    const sp = (sprint ? 6.6 : 4.3) * (depth > 0.3 ? 0.6 : 1) * (P.atk >= 0 ? 0.45 : 1) * (P.charge >= 0 ? 0.4 : 1);
+    const sp = P.swim ? (sprint ? 3.8 : 2.6) : (sprint ? 6.6 : 4.3) * (depth > 0.3 ? 0.6 : 1) * (P.atk >= 0 ? 0.45 : 1) * (P.charge >= 0 ? 0.4 : 1);
     const tv = want.clone().multiplyScalar(sp);
     if (P.roll > 0) { P.roll -= dt; const u = 1 - Math.max(0, P.roll) / 0.42; P.vel.copy(P.rollDir).multiplyScalar(10.5 * (1 - u * 0.65)); if (P.roll <= 0) { P.roll = 0; P.rollEnd = true; } }
-    else if (P.lunge <= 0) { P.vel.x += (tv.x - P.vel.x) * Math.min(1, 14 * dt); P.vel.z += (tv.z - P.vel.z) * Math.min(1, 14 * dt); }
+    else if (P.lunge <= 0) { const ac = (P.swim ? 4 : 14) * dt; P.vel.x += (tv.x - P.vel.x) * Math.min(1, ac); P.vel.z += (tv.z - P.vel.z) * Math.min(1, ac); }
     const np = P.pos.clone().addScaledVector(P.vel, dt);
-    if (getH(np.x, np.z) > -1.25) P.pos.copy(np); else P.vel.multiplyScalar(0);
-    collide(P.pos, 0.35); P.pos.y = getH(P.pos.x, P.pos.z);
+    P.pos.copy(np);
+    collide(P.pos, 0.35); P.pos.y = P.swim ? 0 : getH(P.pos.x, P.pos.z);
     if (want.lengthSq() > 0.01 && P.atk < 0 && P.roll <= 0) P.face = angLerp(P.face, Math.atan2(want.x, want.z), Math.min(1, 14 * dt));
     if (HS.called) { const to = P.pos.clone().sub(HS.pos); to.y = 0; const d = to.length(); if (d > 2.6) { HS.face = angLerp(HS.face, Math.atan2(to.x, to.z), 5 * dt); HS.speed += clamp((d > 8 ? 11 : 4) - HS.speed, -12 * dt, 8 * dt); } else { HS.called = false; if (HS.speed > 8) { HS.skid = 0.6; SFX.snort(HS.pos); } } }
     else HS.speed = Math.max(0, HS.speed - (HS.skid > 0 ? 17 : 10) * dt);
@@ -1732,52 +1790,81 @@ function update(dt) {
     const kk = mounted ? HS.kin : P.kin;
     const sp = mounted || MA ? 0 : Math.hypot(P.vel.x, P.vel.z); const amt = clamp(sp / 4.3, 0, 1.4) * (P.roll > 0 ? 0 : 1);
     let snap = P.roll > 0 || P.rollEnd; P.rollEnd = false;
-    if (!mounted) {
+    const runK = smooth(4.6, 6.4, sp), aC = Math.min(1, amt);
+    let tx0 = 0, ty0 = 0, tz0 = 0, hx = 0;
+    P.swimY = lerp(P.swimY || 0, P.swim && !mounted ? (sp > 0.4 ? -1.02 : -1.3) : 0, Math.min(1, dt * 6));
+    if (!mounted && P.swim) {
+      const moving = sp > 0.4, prevSt = (P.ph % TAU) / TAU; P.ph += dt * (moving ? 2.4 + sp * 0.5 : 1.6); const st = (P.ph % TAU) / TAU;
+      if (moving) {
+        K.hips.rotation.set(1.3, 0, Math.sin(P.ph * 0.5) * 0.1); K.hips.position.y = 0.95;
+        K.legs.forEach((L, i) => { const k = Math.sin(P.ph * 2.5 + i * Math.PI); L.hp.rotation.set(k * 0.3 - 0.05, 0, (i ? 1 : -1) * 0.06); L.kn.rotation.x = 0.25 + Math.max(0, -k) * 0.45; L.boot.rotation.x = 0.5; });
+        hx = -0.95;
+        if (prevSt < 0.45 && st >= 0.45) { const hp = P.pos.clone().add(fwd(P.face).multiplyScalar(0.8)); addRipple(hp.x, hp.z, 0.8); burst(hp.x, 0.05, hp.z, 6, [0.92, 0.97, 1], 1.5, 2, 0.45); SFX.step('water', hp, false); }
+      } else {
+        K.hips.rotation.set(0.22, 0, 0); K.hips.position.y = 0.95 + Math.sin(time * 2.2) * 0.03;
+        K.legs.forEach((L, i) => { const k = Math.sin(P.ph + i * Math.PI); L.hp.rotation.set(-0.35 + k * 0.45, 0, (i ? 1 : -1) * 0.1); L.kn.rotation.x = 0.7 + Math.cos(P.ph + i * Math.PI) * 0.4; L.boot.rotation.x = 0.3; });
+        if (prevSt < 0.5 && st >= 0.5) addRipple(P.pos.x, P.pos.z, 0.45);
+      }
+      K.root.position.copy(P.pos); K.root.position.y = P.pos.y + P.swimY;
+    } else if (!mounted) {
       const prev = Math.sin(P.ph); P.ph += dt * (1.6 + sp * 0.95) * (sp > 0.2 && P.roll <= 0 ? 1 : 0);
-      const s = Math.sin(P.ph);
-      K.legs.forEach((L, i) => { const ph = P.ph + (i ? Math.PI : 0); L.hp.rotation.set(-Math.sin(ph) * 0.65 * amt, 0, 0); L.kn.rotation.x = Math.max(0, Math.sin(ph - 1.1)) * 1.1 * amt; });
-      K.hips.position.y = 0.95 + Math.abs(Math.cos(P.ph)) * 0.05 * amt - 0.04 * amt;
+      const s = Math.sin(P.ph), c = Math.cos(P.ph);
+      K.legs.forEach((L, i) => { const ph = P.ph + (i ? Math.PI : 0), sw = Math.sin(ph), cw = Math.cos(ph);
+        L.hp.rotation.set(-sw * (0.5 + 0.3 * runK) * aC, 0, 0);
+        L.kn.rotation.x = (Math.max(0, cw) * (0.85 + 0.8 * runK) + 0.08) * aC;
+        L.boot.rotation.x = (-sw * 0.35 + Math.max(0, cw) * 0.3) * aC; });
+      K.hips.position.y = 0.95 - 0.035 * aC + Math.abs(c) * 0.04 * aC * (1 - runK) + Math.abs(c) * 0.09 * runK * aC - 0.06 * runK;
+      K.hips.rotation.set(0.04 * aC + 0.16 * runK, s * 0.16 * aC, s * 0.05 * aC * (1 - runK));
+      ty0 = -s * (0.22 + 0.15 * runK) * aC; tx0 = 0.06 * runK; tz0 = -s * 0.04 * aC; hx = -(0.04 * aC + 0.22 * runK) * 0.7;
+      if (aC < 0.05 && P.roll <= 0) { const w = Math.sin(time * 0.7); K.hips.rotation.z = w * 0.025; K.hips.position.y -= 0.008 * (1 + w); K.legs[0].kn.rotation.x += Math.max(0, w) * 0.1; K.legs[1].kn.rotation.x += Math.max(0, -w) * 0.1; }
       if (sp > 0.5 && P.roll <= 0 && Math.sign(prev) !== Math.sign(s)) { const side = s > 0 ? 1 : -1; const fp = P.pos.clone().add(fwd(P.face + Math.PI / 2).multiplyScalar(0.12 * side)); footFX(fp.x, fp.z, P.face, false, true); if (-P.pos.y > 0.05) addRipple(P.pos.x, P.pos.z, 0.7); }
       if (-P.pos.y > 0.15 && sp < 0.4) { P.rip -= dt; if (P.rip < 0) { P.rip = 1.5; addRipple(P.pos.x, P.pos.z, 0.5); } }
-      K.hips.rotation.set(0.06 * amt, 0, 0);
-      K.root.position.copy(P.pos);
+      K.root.position.copy(P.pos); K.root.position.y = P.pos.y + P.swimY;
     } else {
       const g = HS.gw;
-      K.legs.forEach((L, i) => { const sd = i ? 1 : -1; L.hp.rotation.set(-1.25, 0, sd * 0.42); L.kn.rotation.x = 1.45; });
+      K.legs.forEach((L, i) => { const sd = i ? 1 : -1; L.hp.rotation.set(-1.25, 0, sd * 0.42); L.kn.rotation.x = 1.45; L.boot.rotation.x = 0.25; });
       K.hips.position.y = 0.95 + Math.abs(Math.sin(HS.ph * TAU * 2)) * 0.045 * g.wT;
       K.hips.rotation.set(-0.05 - horse.body.rotation.x * 0.6 + 0.14 * g.wG + 0.35 * g.rr + (HS.charge > 0 ? 0.25 : 0), 0, -horse.body.rotation.z * 0.5);
     }
     K.torso.position.y = 0.05 + Math.sin(time * 2.2) * 0.007;
     P.lookT -= dt; if (P.lookT < 0) { P.lookT = 1.5 + Math.random() * 3; P.lookTo = (sp < 0.3 && P.atk < 0) ? (Math.random() - 0.5) * 1.3 : 0; }
     // arms & attacks
-    const [aL, aR] = K.arms; const swing = mounted ? 0.1 : 0.55 * amt; const ph = P.ph;
-    let lx = Math.sin(ph) * swing - (mounted ? 0.7 : 0), lex = -0.25 - (mounted ? 0.6 : 0);
-    let rx = -Math.sin(ph) * swing - (mounted ? 0.5 : 0), rz = 0.12, ex = -0.35, ty = 0, tx = 0, spinAng = 0;
-    const tool = SLOTS[state.slot]; const holding = ['sword', 'axe', 'pick', 'torch'].includes(tool) ? tool : null;
+    const [aL, aR] = K.arms; const ph = P.ph; const aSw = mounted ? 0.1 : (0.45 + 0.45 * runK) * aC;
+    let lx = Math.sin(ph) * aSw - (mounted ? 0.7 : 0), lz = -0.12, lex = -(0.2 + 0.25 * aC + 1.0 * runK) - Math.max(0, Math.sin(ph)) * 0.35 * aC - (mounted ? 0.6 : 0);
+    let rx = -Math.sin(ph) * aSw * 0.7 - (mounted ? 0.5 : 0), rz = 0.12, ex = -(0.25 + 0.25 * aC + 1.0 * runK) - Math.max(0, -Math.sin(ph)) * 0.3 * aC, ty = 0, tx = 0, spinAng = 0;
+    let hold = Math.PI / 2, holdZ = 0, dip = 0;
+    if (!mounted && aC < 0.05) { const br = Math.sin(time * 2.2) * 0.03; lx += br; rx -= br; }
+    const tool = SLOTS[state.slot]; const holding = !(P.swim && !mounted) && ['sword', 'axe', 'pick', 'torch'].includes(tool) ? tool : null;
     if (holding === 'torch') { rx = -0.9; ex = -0.6; }
-    if (P.charge >= 0) { const c = Math.min(1, P.charge / 0.6); rx = lerp(-0.6, -2.5, c); rz = 0.5; ex = -0.5; ty = 0.7 * c; tx = -0.1 * c; lx = -0.6; lex = -0.8; }
+    else if (holding && P.atk < 0 && P.charge < 0 && !mounted) { rx = rx * 0.5 - 0.25; ex = Math.min(ex, -0.5); }
+    if (P.swim && !mounted) {
+      const st = (P.ph % TAU) / TAU;
+      if (sp > 0.4) { const pull = smooth(0, 0.45, st) * (1 - smooth(0.55, 0.95, st)), tuck = smooth(0.35, 0.6, st) * (1 - smooth(0.8, 1, st)); rx = lx = -3.0 + pull * 1.2; rz = 0.15 + pull * 1.2; lz = -rz; ex = lex = -tuck * 1.7; }
+      else { const sc = Math.sin(P.ph * 2); rx = lx = -0.5; rz = 1.15 + sc * 0.25; lz = -rz; ex = lex = -0.35; }
+    }
+    if (P.charge >= 0) { const c = Math.min(1, P.charge / 0.6); rx = lerp(-0.6, -2.5, c); rz = 0.5; ex = -0.5; ty = 0.7 * c; tx = -0.1 * c; lx = -0.6; lex = -0.8; hold = lerp(Math.PI / 2, Math.PI, c); }
     if (P.atk >= 0 && P.atkTool === 'spin') {
-      const u = clamp(P.atk / P.atkDur, 0, 1); spinAng = smooth(0.08, 0.7, u) * TAU; rx = -0.35; rz = 1.45; ex = -0.1; lx = -0.2; lex = -0.4; tx = 0.15;
+      const u = clamp(P.atk / P.atkDur, 0, 1); spinAng = smooth(0.08, 0.7, u) * TAU; rx = -0.35; rz = 1.45; ex = -0.1; lx = -0.2; lex = -0.4; tx = 0.15; hold = Math.PI;
       if (mounted) { ty = Math.sin(u * TAU) * 1.3; spinAng = 0; rz = 1.3; }
     } else if (P.atk >= 0 && P.atkTool !== 'place') {
-      const u = clamp(P.atk / P.atkDur, 0, 1);
-      if (P.atkTool === 'sword' && P.combo < 2) {
-        const dS = P.combo === 0 ? 1 : -1;
-        const sweep = u < 0.3 ? -u / 0.3 : lerp(-1, 1.15, smooth(0.3, 0.6, u)); const rec = u < 0.85 ? 1 : (1 - u) / 0.15;
-        ty = sweep * 1.25 * rec * dS; rx = -1.45; rz = (0.35 - sweep * 0.25) * (dS > 0 ? 1 : -0.6); ex = -0.2; tx = 0.1;
-      } else if (P.atkTool === 'sword') {
-        const up = u < 0.4 ? smooth(0, 0.4, u) : 1 - smooth(0.4, 0.58, u);
-        rx = lerp(-0.6, -3.0, up) - (u > 0.4 ? 0.15 : 0); ex = lerp(-0.1, -0.8, up); tx = u > 0.42 && u < 0.85 ? 0.42 : -0.18 * up; lx = rx * 0.85; lex = ex;
-      } else { const up = u < 0.45 ? smooth(0, 0.45, u) : 1 - smooth(0.45, 0.68, u); rx = lerp(-0.5, -2.9, up) - (u > 0.45 ? 0.2 : 0); ex = lerp(-0.2, -0.9, up); tx = u > 0.45 && u < 0.85 ? 0.28 : -0.1 * up; }
+      const u = clamp(P.atk / P.atkDur, 0, 1), SK = SWINGS[P.kind] || SWINGS.slashR;
+      const W = smooth(0, 0.3, u), S = smooth(0.3, 0.55, u), R = smooth(0.72, 1, u);
+      const f = ch => { const [a0, b0, c0] = SK[ch]; return lerp(lerp(lerp(a0, b0, W), c0, S), a0, R); };
+      rx = f('rx'); rz = f('rz'); ex = f('ex'); ty = f('ty'); tx = f('tx');
+      hold = lerp(Math.PI / 2, Math.PI, Math.min(1, W * 2) * (1 - R)); holdZ = (SK.hz || 0) * (1 - R);
+      if (SK.two) { lx = rx; lex = ex; rz = -0.3; lz = 0.3; }
+      if (SK.dip) dip = SK.dip * S * (1 - R);
     }
     if (P.atk >= 0 && P.atkTool === 'place') { rx = -1.2; ex = -0.2; }
-    if (mounted && HS.charge > 0 && swordSel && P.atk < 0) { rx = -1.5; rz = 0.15; ex = 0; }
-    aL.sh.rotation.set(lx, 0, -0.12); aL.el.rotation.x = lex;
+    if (mounted && HS.charge > 0 && swordSel && P.atk < 0) { rx = -1.5; rz = 0.15; ex = 0; hold = Math.PI; }
+    aL.sh.rotation.set(lx, 0, lz); aL.el.rotation.x = lex;
     aR.sh.rotation.set(rx, 0, rz); aR.el.rotation.x = ex;
+    K.hold.rotation.set(hold, 0, holdZ);
     const fl = Math.max(0, P.flinch / 0.3);
-    K.torso.rotation.set(tx + (mounted ? 0.05 : 0.04 * amt) - 0.45 * fl, ty, 0);
+    K.torso.rotation.set(tx + tx0 + (mounted ? 0.05 : 0) - 0.45 * fl, ty + ty0, tz0);
     P.look = lerp(P.look, P.lookTo, Math.min(1, 4 * dt));
-    K.head.rotation.set(0.2 * fl, -ty * 0.4 + P.look, 0);
+    K.head.rotation.set(0.2 * fl + hx, -ty * 0.4 - ty0 * 0.6 + P.look, 0);
+    if (dip) { K.hips.position.y -= dip; K.legs.forEach(L => { L.hp.rotation.x -= dip * 3; L.kn.rotation.x += dip * 6; }); }
     if (!mounted && !MA) K.root.rotation.set(0, P.face + spinAng, 0);
     // dodge roll pose
     if (P.roll > 0) {
@@ -1812,7 +1899,7 @@ function update(dt) {
       }
     }
     // feet planted on slopes (two-bone IK)
-    if (!mounted && !P.mountAnim && P.roll <= 0) {
+    if (!mounted && !P.mountAnim && P.roll <= 0 && !P.swim) {
       const d = K.legs.map(L => { L.boot.getWorldPosition(_hw); return clamp(getH(_hw.x, _hw.z) - P.pos.y, -0.45, 0.45); });
       const lower = Math.max(0, -Math.min(d[0], d[1], 0));
       K.hips.position.y -= lower;
@@ -1821,7 +1908,7 @@ function update(dt) {
     blendPose(KB, snap ? 1 : 1 - Math.exp(-24 * dt));
     // cape + plume springs
     const csp = mounted ? HS.speed : kk.sp, fa = kk.fa;
-    const T = clamp(0.12 + csp * 0.075 - fa * 0.025 + (mounted ? 0.35 : 0) + (P.roll > 0 ? 0.8 : 0), -0.25, 1.5);
+    const T = clamp(0.12 + csp * 0.075 - fa * 0.025 + (mounted ? 0.35 : 0) + (P.roll > 0 ? 0.8 : 0) + (P.swim && !mounted && Math.hypot(P.vel.x, P.vel.z) > 0.4 ? 1.0 : 0), -0.25, 1.6);
     const fk = Math.min(1, csp / 5);
     K.cape[0].rotation.x = springs.cape[0].step(T, dt) + Math.sin(time * (8 + csp)) * 0.04 * fk;
     K.cape[1].rotation.x = springs.cape[1].step(T * 0.35, dt) + Math.sin(time * (9 + csp) - 1) * 0.08 * fk;
@@ -1836,7 +1923,8 @@ function update(dt) {
     if (slashT > 0) {
       slashT -= dt; const k = 1 + (0.2 - slashT) * 1.5 + (mounted ? 0.4 : 0), op = Math.max(0, slashT / 0.2) * 0.95;
       if (slashVert) { slashV.position.set(base.x, base.y + (mounted ? 2.0 : 1.0), base.z).addScaledVector(fwd(bf), 0.3); slashV.rotation.y = bf; slashV.material.opacity = op; slashV.scale.setScalar(k * 1.1); }
-      else { slash.position.set(base.x, base.y + (mounted ? 1.9 : 1.05), base.z); slash.rotation.y = bf + ty * 0.2; slash.material.opacity = op; slash.scale.set(slashFlip ? -k : k, k, k); }
+      else if (slashStab) { slashS.position.set(base.x, base.y + (mounted ? 1.9 : 1.1), base.z); slashS.rotation.y = bf; slashS.material.opacity = op; slashS.scale.set(1, 1, 0.6 + (0.2 - slashT) * 3); }
+      else { slash.position.set(base.x, base.y + (mounted ? 1.9 : 1.05), base.z); slash.rotation.set(0, bf + ty * 0.2, slashTilt); slash.material.opacity = op; slash.scale.set(slashFlip ? -k : k, k, k); }
     }
     if (slashRT > 0) { slashRT -= dt; const k = 0.8 + (0.32 - slashRT) * 1.6; slashR.position.set(base.x, base.y + (mounted ? 1.8 : 0.95), base.z); slashR.scale.setScalar(k * (mounted ? 1.25 : 1)); slashR.material.opacity = Math.max(0, slashRT / 0.32) * 0.85; }
     K.root.visible = P.inv > 0 ? Math.floor(P.inv * 16) % 2 === 0 : true;
@@ -1932,7 +2020,7 @@ $('newg').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropa
 
 // ================= LOOP =================
 let last = performance.now();
-function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (hitStop > 0) hitStop -= dt; else update(dt); render(); requestAnimationFrame(frame); }
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; pollPad(); if (hitStop > 0) hitStop -= dt; else update(dt); render(); requestAnimationFrame(frame); }
 function boot(data) {
   const sv = TEST ? null : loadSave();
   if (sv) { $('go').textContent = 'Continue'; $('newg').style.display = 'inline-block'; }
@@ -1940,7 +2028,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); refreshUI();
   $('load').textContent = 'A knight, a horse, and a world to wander.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));

@@ -27,6 +27,8 @@ python3 -m http.server 8000
 | Hotbar | 1–7 | Tap slot |
 | Craft · zoom · mute | C · Z · M | Buttons |
 
+**Controller:** left stick move · A / RT attack (hold to charge) · B roll · X ride · Y whistle · LB / RB items · LT sprint · Start craft (d-pad + A to craft) · Back zoom. Rumble on supported pads.
+
 ## Features
 
 - Low-res render target with a texel-snapped orthographic camera and sub-pixel smoothing
@@ -36,6 +38,8 @@ python3 -m http.server 8000
 - Weather: rain, storms with lightning, gales and sandstorms, morning fog
 - Wildlife: birds, fish, crabs, butterflies, moths
 - Spring-driven cape, plume, mane and tail; horse walk/trot/gallop, rearing and skids; foot IK on slopes
-- Combat: combos, charged spin, dodge roll, stamina, mounted charge, hit-stop
+- Combat: two randomized sword combo strings (slashes, diagonal, rising cut, thrust, overhead slam), charged spin, dodge roll, stamina, mounted charge, hit-stop
+- Tool-specific swings: side chop for the axe, vertical mining strike for the pickaxe
+- Walk / run / idle cycles with pelvis twist, knee lift and ankle roll; swimming in deep water
 - Synthesized sound (Web Audio, no audio files)
 - Autosave to the browser's local storage
