@@ -642,6 +642,7 @@ for (const [x, z, h, b] of ruins) { const m = M(pillarGeo(h, b), mats.stone, sce
 
 // ================= CAMP =================
 const lights = []; // light sources {p:V3, kind, f}
+const placedObjs = [];
 const SCORCH_G = (() => { const g = prep(new THREE.CircleGeometry(1.25, 18)).rotateX(-Math.PI / 2); const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getZ(i)); const v = r < 0.1 ? 0.55 : 0.75 + hash2(Math.round(p.getX(i) * 9), Math.round(p.getZ(i) * 9)) * 0.25; c.set([v, v, v], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; })();
 const SCORCH_M = (() => { const m = toon('#3a2c24', { vc: true }); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; return m; })();
 function makeFire(x, z, placed = false) {
@@ -652,14 +653,14 @@ function makeFire(x, z, placed = false) {
   const fl = M(CONE, mats.flameB, g, [0, 0.55, 0], [0.24, 0.65, 0.24]); fl.castShadow = false;
   const fc = M(CONE, mats.flameC, g, [0, 0.45, 0.02], [0.12, 0.38, 0.12]); fc.castShadow = false;
   const src = { p: new V3(x, y + 0.8, z), kind: 'fire', f: rnd() * 10, fl, fc, heal: true, placed, life: placed ? 480 : undefined };
-  lights.push(src); colliders.push({ x, z, r: 0.7 }); return src;
+  src.g = g; src.col = { x, z, r: 0.7 }; lights.push(src); colliders.push(src.col); if (placed) placedObjs.push(src); return src;
 }
 function makeTorch(x, z, placed = false) {
   const g = new THREE.Group(); const y = getH(x, z); g.position.set(x, y, z); scene.add(g);
   M(CYL, mats.woodD, g, [0, 0.7, 0], [0.05, 1.4, 0.05]); M(CYL, mats.iron, g, [0, 1.42, 0], [0.09, 0.12, 0.09]);
   const fl = M(CONE, mats.flameB, g, [0, 1.68, 0], [0.1, 0.36, 0.1]); fl.castShadow = false;
   const fc = M(CONE, mats.flameC, g, [0, 1.62, 0], [0.05, 0.2, 0.05]); fc.castShadow = false;
-  const src = { p: new V3(x, y + 1.7, z), kind: 'torch', f: rnd() * 10, fl, fc, placed, life: placed ? 240 : undefined }; lights.push(src); colliders.push({ x, z, r: 0.2 }); return src;
+  const src = { p: new V3(x, y + 1.7, z), kind: 'torch', f: rnd() * 10, fl, fc, placed, life: placed ? 240 : undefined }; src.g = g; src.col = { x, z, r: 0.2 }; lights.push(src); colliders.push(src.col); if (placed) placedObjs.push(src); return src;
 }
 makeFire(CAMP.x, CAMP.z + 1.2);
 makeTorch(CAMP.x - 4.2, CAMP.z + 2.6); makeTorch(CAMP.x + 3.6, CAMP.z - 3.6);
@@ -723,7 +724,7 @@ function buildKnight() {
   const tools = {};
   tools.sword = piv(hold); M(BOX, mats.steel, tools.sword, [0, 0.55, 0], [0.06, 0.82, 0.018]); M(BOX, mats.white, tools.sword, [0.012, 0.55, 0.011], [0.015, 0.78, 0.004]); M(BOX, mats.gold, tools.sword, [0, 0.13, 0], [0.26, 0.04, 0.05]); M(BOX, mats.leather, tools.sword, [0, 0.03, 0], [0.04, 0.16, 0.04]); M(SPH_L, mats.gold, tools.sword, [0, -0.07, 0], 0.035);
   tools.axe = piv(hold); M(CYL, mats.wood, tools.axe, [0, 0.32, 0], [0.025, 0.8, 0.025]); M(BOX, mats.steel, tools.axe, [0.1, 0.64, 0], [0.22, 0.17, 0.035]); M(BOX, mats.steelD, tools.axe, [0.21, 0.64, 0], [0.04, 0.24, 0.04]);
-  tools.pick = piv(hold); M(CYL, mats.wood, tools.pick, [0, 0.32, 0], [0.025, 0.8, 0.025]); M(BOX, mats.steelD, tools.pick, [0, 0.68, 0], [0.56, 0.06, 0.05], [0, 0, 0.06]); M(CONE, mats.steel, tools.pick, [0.3, 0.66, 0], [0.035, 0.12, 0.035], [0, 0, -1.7]); M(CONE, mats.steel, tools.pick, [-0.3, 0.7, 0], [0.035, 0.12, 0.035], [0, 0, 1.4]);
+  tools.pick = piv(hold); M(CYL, mats.wood, tools.pick, [0, 0.32, 0], [0.025, 0.8, 0.025]); M(BOX, mats.steelD, tools.pick, [0, 0.68, 0], [0.05, 0.06, 0.56], [0.06, 0, 0]); M(CONE, mats.steel, tools.pick, [0, 0.66, 0.3], [0.035, 0.12, 0.035], [1.7, 0, 0]); M(CONE, mats.steel, tools.pick, [0, 0.7, -0.3], [0.035, 0.12, 0.035], [-1.4, 0, 0]);
   tools.torch = piv(hold); M(CYL, mats.woodD, tools.torch, [0, 0.25, 0], [0.03, 0.55, 0.03]); M(CYL, mats.iron, tools.torch, [0, 0.52, 0], [0.05, 0.08, 0.05]); const tf = M(CONE, mats.flameB, tools.torch, [0, 0.66, 0], [0.07, 0.24, 0.07]); tf.castShadow = false; M(CONE, mats.flameC, tools.torch, [0, 0.62, 0], [0.035, 0.13, 0.035]).castShadow = false;
   tools.torch.userData.flame = tf;
   for (const k in tools) tools[k].visible = false;
@@ -1359,6 +1360,12 @@ function startAction() {
   for (const e of enemies) { if (e.dying) continue; const d = e.pos.distanceTo(base); if (d < bd) { bd = d; best = e; } }
   if (best && !state.mounted) P.face = Math.atan2(best.pos.x - P.pos.x, best.pos.z - P.pos.z);
 }
+function breakPlaced(o) {
+  scene.remove(o.g); o.col.dead = true; placedObjs.splice(placedObjs.indexOf(o), 1); const li = lights.indexOf(o); if (li >= 0) lights.splice(li, 1);
+  const at = o.p.clone(); burst(at.x, at.y - 0.3, at.z, 16, [0.55, 0.38, 0.24], 2.5, 2.5, 0.6); burst(at.x, at.y, at.z, 8, [1, 0.65, 0.25], 1.5, 2, 0.4);
+  SFX.chop(at); hitStop = Math.max(hitStop, 0.04); shake = Math.max(shake, 0.12);
+  if (o.life > 0) gain(o.kind === 'fire' ? 'campfire' : 'torch', 1, at.clone().setY(at.y + 0.6)); else gain('wood', 1, at.clone().setY(at.y + 0.6));
+}
 function resolveHit() {
   const tool = P.atkTool; const base = state.mounted ? HS.pos : P.pos; const f = state.mounted ? HS.face : P.face; const dir = fwd(f);
   const fin = tool === 'sword' && P.combo === 2;
@@ -1372,6 +1379,8 @@ function resolveHit() {
   }
   if (hits && tool === 'sword') P.riposte = 0;
   if (hits) { hitStop = Math.max(hitStop, fin ? 0.11 : 0.06); shake = Math.max(shake, fin ? 0.3 : 0.14); }
+  { let best = null, bd = 2.0; for (const o of placedObjs) { const d = Math.hypot(o.p.x - base.x, o.p.z - base.z); if (d < bd && (d < 0.6 || new V3(o.p.x - base.x, 0, o.p.z - base.z).normalize().dot(dir) > 0.2)) { bd = d; best = o; } }
+    if (best && !hits) { breakPlaced(best); hits++; } }
   if (tool === 'axe') {
     let best = null, bd = 2.6; for (const [k, t] of trees.entries()) { if (!t.alive) continue; const d = Math.hypot(t.x - base.x, t.z - base.z); if (d < bd && new V3(t.x - base.x, 0, t.z - base.z).normalize().dot(dir) > 0.2) { bd = d; best = k; } }
     if (best !== null) { const t = trees[best]; t.hp--; t.shake = 0.5; hits++; SFX.chop(new V3(t.x, t.y, t.z)); hitStop = Math.max(hitStop, 0.035); shake = Math.max(shake, 0.1);
@@ -1788,7 +1797,7 @@ function inputVec() {
 }
 function collide(pos, r, skipSmall) {
   for (const c of colliders) {
-    if (c.t && !c.t.alive) continue; if (c.rk && !c.rk.alive) continue; if (skipSmall && c.r < 1.3 && !c.t) continue;
+    if (c.dead) continue; if (c.t && !c.t.alive) continue; if (c.rk && !c.rk.alive) continue; if (skipSmall && c.r < 1.3 && !c.t) continue;
     const dx = pos.x - c.x, dz = pos.z - c.z, rr = c.r + r; if (Math.abs(dx) > rr || Math.abs(dz) > rr) continue;
     const d = Math.hypot(dx, dz); if (d < rr && d > 0.0001) { pos.x = c.x + dx / d * rr; pos.z = c.z + dz / d * rr; }
   }
@@ -1923,7 +1932,7 @@ function update(dt) {
     const sk = HS.skid > 0 ? Math.min(1, HS.skid / 0.2) * smooth(0.5, 3, sp) : 0;
     // idle events
     if (sp < 0.1 && HS.rear <= 0) {
-      if (!HS.idle) { HS.idleT -= dt; if (HS.idleT <= 0 || HS.wet > 0.6) { const opts = state.mounted ? ['shake', 'stamp', 'swish'] : ['shake', 'stamp', 'swish', 'graze', 'graze']; HS.idle = HS.wet > 0.6 ? 'dry' : opts[Math.floor(Math.random() * opts.length)]; HS.idleU = 0; HS.idleDur = { shake: 0.75, stamp: 0.6, swish: 1.0, dry: 1.0, graze: 4 + Math.random() * 4 }[HS.idle]; if (HS.idle === 'dry') { HS.wet = 0; SFX.shakeDry(HS.pos); } HS.stampLeg = Math.random() < 0.5 ? 0 : 1; HS.stamped = false; if (HS.idle === 'shake') SFX.snort(HS.pos); } }
+      if (!HS.idle) { HS.idleT -= dt; const dryOK = HS.wet > 0.6 && getH(HS.pos.x, HS.pos.z) > 0.05 && WX.rainL < 0.3; if (HS.idleT <= 0 || dryOK) { const opts = state.mounted ? ['shake', 'stamp', 'swish'] : ['shake', 'stamp', 'swish', 'graze', 'graze']; HS.idle = dryOK ? 'dry' : opts[Math.floor(Math.random() * opts.length)]; HS.idleU = 0; HS.idleDur = { shake: 0.75, stamp: 0.6, swish: 1.0, dry: 1.0, graze: 4 + Math.random() * 4 }[HS.idle]; if (HS.idle === 'dry') { HS.wet = 0; SFX.shakeDry(HS.pos); } HS.stampLeg = Math.random() < 0.5 ? 0 : 1; HS.stamped = false; if (HS.idle === 'shake') SFX.snort(HS.pos); } }
     } else HS.idle = null;
     if (HS.idle) { HS.idleU += dt / HS.idleDur; if (HS.idleU >= 1) { HS.idle = null; HS.idleT = 2.5 + Math.random() * 4; } }
     const iu = HS.idleU || 0, idleK = k => HS.idle === k ? Math.sin(Math.min(1, iu) * Math.PI) : 0;
@@ -2334,7 +2343,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); refreshUI(); applySettings(); reveal();
   $('load').textContent = 'A knight, a horse, and a world to wander.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
