@@ -312,9 +312,9 @@ const WIND_V = `
  { float hh = max(0.0, wpos.y - ipos.y - 1.0);
    float g = gustAt(ipos.xz);
    float sway = (sin(uTime*1.6 + ipos.x*0.31 + ipos.z*0.17)*0.5+0.5)*0.4 + g*1.5;
-   wpos.xz += uWindDir.xz * sway * 0.032 * hh;
-   wpos.xz += vec2(sin(uTime*2.1 + ipos.z*0.7), cos(uTime*1.7 + ipos.x*0.6)) * 0.009 * hh;
-   wpos.xyz += vec3(sin(uTime*7.0 + wpos.x*2.7 + wpos.y*3.1), 0.0, cos(uTime*6.3 + wpos.z*2.9 + wpos.y*2.3)) * 0.025 * g * min(hh, 3.0); }
+   wpos.xz += uWindDir.xz * sway * 0.013 * hh;
+   wpos.xz += vec2(sin(uTime*2.1 + ipos.z*0.7), cos(uTime*1.7 + ipos.x*0.6)) * 0.0035 * hh;
+   wpos.xyz += vec3(sin(uTime*7.0 + wpos.x*2.7 + wpos.y*3.1), 0.0, cos(uTime*6.3 + wpos.z*2.9 + wpos.y*2.3)) * 0.01 * g * min(hh, 3.0); }
  vec4 mvPosition = viewMatrix * wpos;
  gl_Position = projectionMatrix * mvPosition;
  vWPos = wpos.xyz;`;
@@ -512,8 +512,8 @@ const grass = (() => {
         float sc = (0.6 + aOff.z*0.7) * smoothstep(0.22, 0.55, g + (aOff.w-0.5)*0.35);
         float t = position.y;
         float wind = sin(uTime*1.7 + wp.x*0.33 + wp.y*0.21)*0.5 + (vn(wp*0.12 + vec2(uTime*0.35, 0.0)) - 0.5)*1.2;
-        vec2 bend = vec2(wind*0.32, wind*0.08) + vec2(aOff.z-0.5, 0.0)*0.25;
-        float gg = gustAt(wp); bend += uWindDir.xz * gg * (0.6 + 0.25*sin(uTime*9.0 + wp.x*2.0)); vG = gg;
+        vec2 bend = vec2(wind*0.13, wind*0.035) + vec2(aOff.z-0.5, 0.0)*0.22;
+        float gg = gustAt(wp); bend += uWindDir.xz * gg * (0.28 + 0.08*sin(uTime*5.0 + wp.x*2.0)); vG = gg;
         vec4 gs = texture2D(uGSim, wp/${(64 * 0.4).toFixed(1)}) * smoothstep(12.5, 10.5, length(wp - uFocus.xz));
         bend += gs.rg * (0.8 + aOff.w*0.4); vF = gs.b;
         float hgt = 0.78*sc*(1.0 - gs.b*0.55);
@@ -877,7 +877,7 @@ const handLight = new THREE.PointLight('#ffb35c', 0, 9, 1.2); scene.add(handLigh
 const PITCH = 0.93;
 const camDir = new V3(0, -Math.sin(PITCH), -Math.cos(PITCH)), camUp = new V3(0, Math.cos(PITCH), -Math.sin(PITCH)), camRight = new V3(1, 0, 0);
 const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 170), rcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 170);
-const ZOOMS = [0.021, 0.027, 0.037]; let zoomI = 1;
+const ZOOMS = [0.021, 0.027, 0.037]; let zoomI = 1, zoomK = 1;
 let tw = 0, th = 0, ps = 2, rtC, rtN, rtR;
 const off = new THREE.Vector2();
 const normMat = new THREE.MeshNormalMaterial();
@@ -942,7 +942,7 @@ const postScene = new THREE.Scene(); const postCam = new THREE.Camera(); postSce
 function mkRT(w, h, depth) { const rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true }); if (depth) { rt.depthTexture = new THREE.DepthTexture(w, h); rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter; } return rt; }
 function resize() {
   const W = innerWidth, Hh = innerHeight;
-  ps = Math.max(2, Math.round(Math.min(W, Hh) / 200));
+  ps = Math.max(2, Math.round(Math.min(W, Hh) / 140)); zoomK = ps / (Math.min(W, Hh) / 200);
   tw = Math.floor(W / ps); th = Math.floor(Hh / ps);
   renderer.setSize(tw * ps, th * ps, true);
   canvas.style.left = ((W - tw * ps) >> 1) + 'px'; canvas.style.top = ((Hh - th * ps) >> 1) + 'px';
@@ -958,7 +958,7 @@ const camFocus = new V3(); let shake = 0;
 const clipPlane = new THREE.Plane(new V3(0, 1, 0), 0);
 const biasM = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 function placeCameras() {
-  const s = ZOOMS[zoomI];
+  const s = ZOOMS[zoomI] * zoomK;
   for (const c of [cam, rcam]) { c.left = -(tw + 2) * s / 2; c.right = (tw + 2) * s / 2; c.top = (th + 2) * s / 2; c.bottom = -(th + 2) * s / 2; c.updateProjectionMatrix(); }
   const f = camFocus.clone(); if (shake > 0 && !settings.calm) { f.x += (Math.random() - 0.5) * shake; f.z += (Math.random() - 0.5) * shake; }
   const Cp = f.clone().addScaledVector(camDir, -80);
@@ -2304,7 +2304,7 @@ $('mPhoto').onclick = () => { closeMenu(); photo = true; document.body.classList
 function exitPhoto() { photo = false; document.body.classList.remove('photo'); last = performance.now(); }
 $('pExit').onclick = exitPhoto;
 $('pTime').addEventListener('input', () => { state.t = +$('pTime').value / 1000; updateSky(); });
-{ let drag = null; canvas.addEventListener('pointerdown', e => { if (photo) drag = { x: e.clientX, y: e.clientY }; }); addEventListener('pointermove', e => { if (!photo || !drag) return; const s = ZOOMS[zoomI] / ps; camFocus.x -= (e.clientX - drag.x) * s; camFocus.z -= (e.clientY - drag.y) * s / Math.sin(PITCH); drag = { x: e.clientX, y: e.clientY }; }); addEventListener('pointerup', () => drag = null); }
+{ let drag = null; canvas.addEventListener('pointerdown', e => { if (photo) drag = { x: e.clientX, y: e.clientY }; }); addEventListener('pointermove', e => { if (!photo || !drag) return; const s = ZOOMS[zoomI] * zoomK / ps; camFocus.x -= (e.clientX - drag.x) * s; camFocus.z -= (e.clientY - drag.y) * s / Math.sin(PITCH); drag = { x: e.clientX, y: e.clientY }; }); addEventListener('pointerup', () => drag = null); }
 function photoStep(dt) { const v = inputVec(); camFocus.x += v.x * 12 * dt; camFocus.z += v.y * 12 * dt; }
 // movable touch buttons
 $('btns').addEventListener('pointerdown', e => {
