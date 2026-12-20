@@ -118,7 +118,7 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #editBar{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);padding:12px;display:none;text-align:center;width:min(360px,90vw)}
 .paused #touch,.paused #compass,.pad #touch{display:none!important}
 .editing #btns button{outline:2px dashed var(--gold);outline-offset:2px}
-@media (max-width:560px){#compass{top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 64px)}}
+@media (max-width:560px){#compass{top:calc(max(10px,env(safe-area-inset-top)) + 54px);left:auto;right:10px;transform:none}}
 </style>
 <div id="menu" class="pn">
   <div class="tabs"><button data-t="main" class="on">Menu</button><button data-t="set">Settings</button><button data-t="map">Map</button><button data-t="help">Controls</button></div>
@@ -945,9 +945,11 @@ function placeCameras() {
   const tgt = cam.position.clone().add(camDir); rcam.up.copy(camUp).setY(-camUp.y); rcam.lookAt(tgt.x, -tgt.y, tgt.z); rcam.updateMatrixWorld();
   reflMat4.value.copy(biasM).multiply(rcam.projectionMatrix).multiply(rcam.matrixWorldInverse);
   // shadow camera follows focus, snapped
-  const st = 56 / 2048; const fx = Math.round(camFocus.x / st) * st, fz = Math.round(camFocus.z / st) * st;
-  sun.target.position.set(fx, 0, fz); sun.position.copy(sun.target.position).addScaledVector(U.uSunDir.value, 70);
-  sun.target.updateMatrixWorld();
+  { const sc = sun.shadow.camera, R = Math.ceil(Math.max(26, 0.5 * Math.hypot((tw + 2) * s, (th + 2) * s / Math.sin(PITCH)) + 12));
+    if (sc.right !== R) { sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
+    const L = U.uSunDir.value, lx = new V3(0, 1, 0).cross(L).normalize(), ly = L.clone().cross(lx), tex = 2 * R / sun.shadow.mapSize.x;
+    const px = camFocus.dot(lx), py = camFocus.dot(ly), ctr = camFocus.clone().addScaledVector(lx, Math.round(px / tex) * tex - px).addScaledVector(ly, Math.round(py / tex) * tex - py);
+    sun.target.position.copy(ctr); sun.position.copy(ctr).addScaledVector(L, 70); sun.target.updateMatrixWorld(); }
 }
 const skyCol = new THREE.Color();
 const _v2 = new THREE.Vector2();
@@ -1780,9 +1782,10 @@ function updateSky() {
   const a = (state.t - 0.25) * Math.PI * 2, el = Math.sin(a);
   const day = smooth(-0.1, 0.14, el), gold = 1 - smooth(0.06, 0.42, el);
   U.uDay.value = day;
-  const sd = new V3(-Math.cos(a) * 0.9, Math.max(el, 0) + 0.38, 0.55).normalize();
+  const aq = Math.round(a / (TAU / 720)) * (TAU / 720), elq = Math.sin(aq);
+  const sd = new V3(-Math.cos(aq) * 0.9, Math.max(elq, 0) + 0.38, 0.55).normalize();
   const md = new V3(0.35, 0.85, 0.55).normalize();
-  const dir = md.clone().lerp(sd, day).normalize(); U.uSunDir.value.copy(dir);
+  const dir = md.clone().lerp(sd, Math.round(day * 40) / 40).normalize(); U.uSunDir.value.copy(dir);
   const sc = C_SUN.clone().lerp(C_GOLD, gold); const col = C_MOON.clone().lerp(sc, day);
   sun.color.copy(col); sun.intensity = lerp(1.9, 2.5, day) * (1 - 0.5 * U.uOvercast.value); U.uSunCol.value.copy(col);
   hemi.color.copy(C_SKYN.clone().lerp(C_SKY.clone().lerp(C_SKYG, gold * 0.6), day)); hemi.groundColor.copy(C_GRN.clone().lerp(C_GR, day)); hemi.intensity = lerp(1.45, 1.5, day); hemi.color.lerp(C('#8a94a0').multiplyScalar(lerp(0.4, 1, day)), U.uOvercast.value * 0.6);
@@ -2175,7 +2178,7 @@ function update(dt) {
     if (s.life <= 0) { s.fl.visible = s.fc.visible = false; burst(s.p.x, s.p.y - 0.2, s.p.z, 14, [0.5, 0.5, 0.5], 0.6, 1.4, 1.6, 2, 0.4); SFX.fizz(s.p); lights.splice(i, 1); } }
   const sorted = lights.slice().sort((a, b) => a.p.distanceToSquared(P.pos) - b.p.distanceToSquared(P.pos));
   PL.forEach((l, i) => { const s = sorted[i]; if (!s) { l.intensity = 0; return; } const fl = 0.85 + Math.sin(time * 13 + s.f) * 0.08 + Math.sin(time * 31 + s.f * 2) * 0.06; l.position.copy(s.p); l.intensity = (s.kind === 'fire' ? 6.5 : 4) * fl * nightBoost * (s.dim ?? 1); l.distance = s.kind === 'fire' ? 11 : 8; });
-  { const s0 = sorted[0]; if (QS.pt && s0 && U.uDay.value < 0.7 && s0.p.distanceTo(P.pos) < 22) { PL[0].position.x += (Math.random() - 0.5) * 0.06; PL[0].position.z += (Math.random() - 0.5) * 0.06; PL[0].shadow.needsUpdate = true; } }
+  { const s0 = sorted[0]; if (QS.pt && s0 && U.uDay.value < 0.7 && s0.p.distanceTo(P.pos) < 22) { PL[0].position.x += Math.sin(time * 5.3) * 0.015; PL[0].position.z += Math.sin(time * 4.1 + 1.7) * 0.015; PL[0].shadow.needsUpdate = true; } }
   for (const s of lights) { const f = 1 + Math.sin(time * 18 + s.f) * 0.12; s.fl.scale.y = (s.kind === 'fire' ? 0.65 : 0.36) * f * (0.2 + 0.8 * (s.dim ?? 1)); s.fc.scale.y = (s.kind === 'fire' ? 0.38 : 0.2) * (2 - f); if (Math.random() < dt * (s.kind === 'fire' ? 10 : 3) && s.p.distanceTo(P.pos) < 30) parts.emit(s.p.x + (Math.random() - 0.5) * 0.3, s.p.y - 0.1, s.p.z + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4 + WIND.x * gust, 1.2 + Math.random(), (Math.random() - 0.5) * 0.4 + WIND.z * gust, 1.3, Math.random() < 0.5 ? [1, 0.6, 0.2] : [1, 0.85, 0.4], 1, 0.3); }
   const hp = new V3(); knight.tools.torch.userData.flame.getWorldPosition(hp);
   handLight.position.copy(hp); handLight.intensity = held ? 6 * nightBoost * (0.9 + Math.sin(time * 17) * 0.1) : 0;
