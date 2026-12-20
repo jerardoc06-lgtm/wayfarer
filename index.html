@@ -574,7 +574,7 @@ const LEAF_F = `{ vec3 toF = vWPos - (uPlayer + vec3(0.0,1.0,0.0)); float along 
   diffuseColor.rgb *= 0.78 + 0.38*n; diffuseColor.rgb *= 0.85 + 0.25*smoothstep(1.0, 5.5, vWPos.y - hmap(vWPos.xz).r);
   diffuseColor.rgb += vec3(0.05,0.07,0.0)*step(0.9, h12(q.xz*1.3 + q.y)); }`;
 const mats = {
-  steel: toon('#a9b2bc', { metal: 1 }), steelD: toon('#6f7782', { metal: 0.8 }), iron: toon('#3a3e46', { metal: 0.25 }),
+  steel: toon('#a9b2bc', { metal: 1 }), steelL: toon('#d6dde3', { metal: 1 }), steelD: toon('#6f7782', { metal: 0.8 }), iron: toon('#3a3e46', { metal: 0.25 }),
   cloth: toon('#8e2833'), clothD: toon('#5e1a23'), leather: toon('#5c3c26'), gold: toon('#d4a843', { metal: 0.9 }), plume: toon('#cf3d38'),
   coat: toon('#2c2428', { metal: 0.32 }), mane: toon('#141114', { metal: 0.15 }), hoof: toon('#1a1614'), blanket: toon('#7b2430'), saddle: toon('#6b4429', { metal: 0.15 }),
   wood: toon('#7a5132'), woodD: toon('#5a3a22'), stone: toon('#b9b1a4'), flameB: new THREE.MeshBasicMaterial({ color: '#ffb347' }), flameC: new THREE.MeshBasicMaterial({ color: '#fff1a6' }),
@@ -710,41 +710,64 @@ makeTorch(CAMP.x - 4.2, CAMP.z + 2.6); makeTorch(CAMP.x + 3.6, CAMP.z - 3.6);
 function buildKnight() {
   const root = new THREE.Group();
   const hips = piv(root, 0, 0.95, 0);
-  M(SPH, mats.iron, hips, [0, 0, 0], [0.2, 0.13, 0.15]);
-  M(FRU, mats.steelD, hips, [0, -0.08, 0], [0.24, 0.2, 0.19]);
-  M(BOX, mats.cloth, hips, [0, -0.16, 0.15], [0.16, 0.3, 0.03]);
+  // --- waist: mail, banded faulds, tassets, red surcoat skirt with gold hem, pouch
+  M(SPH, mats.iron, hips, [0, 0, 0], [0.19, 0.12, 0.14]);
+  M(FRU, mats.steel, hips, [0, -0.03, 0], [0.235, 0.09, 0.18]);
+  M(FRU, mats.steelD, hips, [0, -0.11, 0], [0.25, 0.08, 0.19]);
+  M(BOX, mats.cloth, hips, [0, -0.21, 0.14], [0.22, 0.32, 0.03]); M(BOX, mats.gold, hips, [0, -0.37, 0.145], [0.22, 0.035, 0.035]);
+  for (const sd of [-1, 1]) M(BOX, mats.steel, hips, [sd * 0.16, -0.15, 0.04], [0.11, 0.17, 0.2], [0, 0, sd * 0.18]);
+  M(BOX, mats.leather, hips, [-0.2, -0.06, -0.05], [0.07, 0.1, 0.1]);
   const torso = piv(hips, 0, 0.05, 0);
-  M(SPH, mats.iron, torso, [0, 0.13, 0], [0.2, 0.16, 0.15]);
+  // --- chest: mail under a ridged breastplate, red surcoat panel with a gold cross, belt and buckle
+  M(SPH, mats.iron, torso, [0, 0.13, 0], [0.19, 0.15, 0.14]);
   M(SPH, mats.steel, torso, [0, 0.33, 0.01], [0.25, 0.27, 0.19]);
-  M(BOX, mats.steel, torso, [0, 0.34, 0.17], [0.03, 0.28, 0.05]);
-  M(CYL, mats.leather, torso, [0, 0.04, 0], [0.21, 0.06, 0.16]);
-  M(BOX, mats.gold, torso, [0, 0.04, 0.16], [0.06, 0.05, 0.03]);
-  M(CYL, mats.steelD, torso, [0, 0.56, 0], [0.12, 0.07, 0.11]);
+  M(BOX, mats.steelD, torso, [0, 0.4, 0.19], [0.025, 0.18, 0.03]);
+  M(BOX, mats.cloth, torso, [0, 0.19, 0.155], [0.3, 0.2, 0.05]);
+  M(BOX, mats.gold, torso, [0, 0.2, 0.183], [0.035, 0.14, 0.01]); M(BOX, mats.gold, torso, [0, 0.235, 0.183], [0.11, 0.035, 0.01]);
+  M(CYL, mats.leather, torso, [0, 0.04, 0], [0.215, 0.055, 0.165]);
+  M(BOX, mats.gold, torso, [0, 0.04, 0.165], [0.07, 0.06, 0.03]);
+  M(CYL, mats.steelD, torso, [0, 0.56, 0], [0.13, 0.08, 0.12]);                         // gorget
+  M(FRU, mats.steel, torso, [0, 0.61, 0.02], [0.12, 0.06, 0.12]);
+  // --- helm: flat-topped great helm with a dark visor slit, cross reinforcement and gold crown band
   const head = piv(torso, 0, 0.62, 0);
-  M(SPH, mats.steel, head, [0, 0.13, 0], [0.16, 0.18, 0.17]);
-  M(BOX, mats.black, head, [0, 0.14, 0.145], [0.24, 0.035, 0.07]);
-  M(BOX, mats.steel, head, [0, 0.06, 0.16], [0.035, 0.12, 0.03]);
-  M(BOX, mats.gold, head, [0, 0.3, -0.01], [0.035, 0.05, 0.26]);
-  M(SPH_L, mats.plume, head, [0, 0.34, 0.06], 0.055); M(SPH_L, mats.plume, head, [0, 0.36, -0.04], 0.06);
-  const pl1 = piv(head, 0, 0.35, -0.07); M(SPH_L, mats.plume, pl1, [0, -0.01, -0.07], 0.06); M(SPH_L, mats.plume, pl1, [0, -0.05, -0.14], 0.055);
-  const pl2 = piv(pl1, 0, -0.06, -0.17); M(SPH_L, mats.plume, pl2, [0, -0.03, -0.03], 0.048); M(SPH_L, mats.plume, pl2, [0, -0.08, -0.06], 0.04);
-  for (const sd of [-1, 1]) { M(SPH, mats.steel, torso, [sd * 0.27, 0.5, 0], [0.13, 0.1, 0.14]); M(BOX, mats.gold, torso, [sd * 0.3, 0.45, 0], [0.12, 0.03, 0.2], [0, 0, sd * 0.4]); }
-  const cape = [];
-  M(SPH, mats.clothD, torso, [0, 0.55, -0.06], [0.3, 0.075, 0.2]);                      // rolled mantle over the shoulders
+  M(CYL, mats.steel, head, [0, 0.14, 0], [0.155, 0.25, 0.165]);
+  M(SPH, mats.steel, head, [0, 0.255, 0], [0.155, 0.085, 0.165]);
+  M(BOX, mats.black, head, [0, 0.165, 0.15], [0.26, 0.035, 0.06]);
+  M(BOX, mats.steelD, head, [0, 0.08, 0.165], [0.035, 0.14, 0.02]); M(BOX, mats.gold, head, [0, 0.21, 0.162], [0.035, 0.05, 0.02]);
+  M(CYL, mats.gold, head, [0, 0.24, 0], [0.162, 0.025, 0.172]);
+  M(BOX, mats.black, head, [-0.07, 0.07, 0.15], [0.05, 0.03, 0.04], [0, 0, 0.5]); M(BOX, mats.black, head, [0.07, 0.07, 0.15], [0.05, 0.03, 0.04], [0, 0, -0.5]);
+  M(SPH_L, mats.plume, head, [0, 0.33, 0.05], 0.055); M(SPH_L, mats.plume, head, [0, 0.35, -0.04], 0.06);
+  const pl1 = piv(head, 0, 0.34, -0.07); M(SPH_L, mats.plume, pl1, [0, -0.01, -0.07], 0.065); M(SPH_L, mats.plume, pl1, [0, -0.05, -0.14], 0.06);
+  const pl2 = piv(pl1, 0, -0.06, -0.17); M(SPH_L, mats.plume, pl2, [0, -0.03, -0.03], 0.052); M(SPH_L, mats.plume, pl2, [0, -0.09, -0.06], 0.044);
+  // --- layered pauldrons with raised collar guards and gold edging
+  for (const sd of [-1, 1]) {
+    M(SPH, mats.steel, torso, [sd * 0.28, 0.5, 0], [0.14, 0.095, 0.15]);
+    M(SPH, mats.steelD, torso, [sd * 0.3, 0.42, 0], [0.13, 0.055, 0.15]);
+    M(BOX, mats.gold, torso, [sd * 0.31, 0.45, 0], [0.12, 0.02, 0.18], [0, 0, sd * 0.45]);
+    M(BOX, mats.steel, torso, [sd * 0.2, 0.6, 0], [0.025, 0.09, 0.2], [0, 0, sd * 0.25]);
+  }
+  M(SPH, mats.clothD, torso, [0, 0.55, -0.06], [0.3, 0.075, 0.2]);                      // rolled mantle under the cape
   for (const sd of [-1, 1]) { M(CYL, mats.gold, torso, [sd * 0.17, 0.52, 0.13], [0.045, 0.025, 0.045], [Math.PI / 2 - 0.3, 0, 0]); M(SPH_L, mats.steelD, torso, [sd * 0.17, 0.52, 0.15], 0.018); }
+  const cape = [];
   const arms = [], legs = [];
   for (const sd of [-1, 1]) {
+    // arm: mail sleeve, plate rerebrace, winged couter, vambrace, dark gauntlet with flared cuff
     const sh = piv(torso, sd * 0.3, 0.47, 0);
-    M(CAP(0.07, 0.18), mats.iron, sh, [0, -0.15, 0]);
-    const el = piv(sh, 0, -0.3, 0); M(SPH_L, mats.steel, el, [0, 0, -0.02], 0.07);
+    M(CAP(0.068, 0.18), mats.iron, sh, [0, -0.15, 0]);
+    M(CAP(0.078, 0.1), mats.steel, sh, [0, -0.17, 0]);
+    const el = piv(sh, 0, -0.3, 0); M(SPH_L, mats.steel, el, [0, 0, -0.02], 0.075); M(BOX, mats.steel, el, [sd * 0.05, 0, -0.03], [0.03, 0.1, 0.09]);
     M(CAP(0.075, 0.15), mats.steel, el, [0, -0.13, 0]);
-    const hand = piv(el, 0, -0.29, 0); M(SPH_L, mats.leather, hand, [0, 0, 0], 0.075);
+    M(FRU, mats.steelD, el, [0, -0.24, 0], [0.085, 0.06, 0.085]);
+    const hand = piv(el, 0, -0.29, 0); M(SPH_L, mats.steelD, hand, [0, 0, 0], 0.08);
     arms.push({ sh, el, hand });
+    // leg: plate cuisse over mail, winged poleyn, greave, pointed sabaton
     const hp = piv(hips, sd * 0.12, -0.05, 0);
     M(CAP(0.09, 0.22), mats.iron, hp, [0, -0.19, 0]);
-    const kn = piv(hp, 0, -0.42, 0); M(SPH_L, mats.steel, kn, [0, 0.01, 0.06], 0.07);
-    M(CAP(0.085, 0.2), mats.steel, kn, [0, -0.18, 0]);
-    const boot = M(BOX, mats.leather, kn, [0, -0.4, 0.04], [0.15, 0.1, 0.25]);
+    M(CAP(0.097, 0.15), mats.steel, hp, [0, -0.22, 0.01]);
+    const kn = piv(hp, 0, -0.42, 0); M(SPH_L, mats.steel, kn, [0, 0.01, 0.06], 0.08); M(BOX, mats.steel, kn, [sd * 0.06, 0.01, 0.05], [0.03, 0.09, 0.08]);
+    M(CAP(0.088, 0.2), mats.steel, kn, [0, -0.18, 0]);
+    const boot = M(BOX, mats.steelD, kn, [0, -0.4, 0.04], [0.15, 0.1, 0.25]);
+    M(BOX, mats.steel, kn, [0, -0.41, 0.19], [0.1, 0.07, 0.08], [0.35, 0, 0]);
     legs.push({ hp, kn, boot });
   }
   // tools in right hand (+y along tool, rotated so tool points forward)
