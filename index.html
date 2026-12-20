@@ -470,7 +470,31 @@ const TRN = 256, TRD = new Uint8Array(TRN * TRN);
 const TRAMPLE_TEX = new THREE.DataTexture(TRD, TRN, TRN, THREE.RedFormat, THREE.UnsignedByteType); TRAMPLE_TEX.magFilter = TRAMPLE_TEX.minFilter = THREE.LinearFilter; TRAMPLE_TEX.needsUpdate = true;
 const TRAMPLE_U = { value: TRAMPLE_TEX }; let trDirty = false, trT = 0, trDecay = 0;
 function trample(x, z, amt) { const cx = Math.floor((x + 180) / 360 * TRN), cz = Math.floor((z + 180) / 360 * TRN); for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const X = cx + dx, Z = cz + dz; if (X < 0 || Z < 0 || X >= TRN || Z >= TRN) continue; const i = Z * TRN + X; const v = TRD[i] + amt * (dx || dz ? 0.5 : 1); TRD[i] = Math.min(255, v); } trDirty = true; }
-const GRASS_N = TEST ? 22000 : 22000, GW = 46;
+const GRASS_N = 26000, GW = 38;
+// spring-simulated grass field around the camera (toroidal grid): each cell holds a bend vector, its velocity and a flatten amount
+const GS = 64, GCELL = 0.4, GSD = new Float32Array(GS * GS * 2), GSV = new Float32Array(GS * GS * 2), GSF = new Float32Array(GS * GS), GSH = new Uint16Array(GS * GS * 4);
+const GS_TEX = new THREE.DataTexture(GSH, GS, GS, THREE.RGBAFormat, THREE.HalfFloatType); GS_TEX.wrapS = GS_TEX.wrapT = THREE.RepeatWrapping; GS_TEX.magFilter = GS_TEX.minFilter = THREE.LinearFilter; GS_TEX.needsUpdate = true;
+const GS_U = { value: GS_TEX };
+const gIdx = (cx, cz) => (((cz % GS) + GS) % GS) * GS + (((cx % GS) + GS) % GS);
+function grassPush(x, z, r, vx, vz, dt, flat = 0.8) {   // a body pressing through the grass
+  const c0x = Math.floor((x - r) / GCELL), c1x = Math.floor((x + r) / GCELL), c0z = Math.floor((z - r) / GCELL), c1z = Math.floor((z + r) / GCELL), sp = Math.hypot(vx, vz), a = 1 - Math.exp(-18 * dt);
+  for (let cz = c0z; cz <= c1z; cz++) for (let cx = c0x; cx <= c1x; cx++) {
+    const px = (cx + 0.5) * GCELL - x, pz = (cz + 0.5) * GCELL - z, d = Math.hypot(px, pz); if (d >= r) continue;
+    const w = 1 - d / r, i = gIdx(cx, cz), inv = 1 / Math.max(d, 0.05);
+    const tx = px * inv * w * 2.0 + vx * 0.15 * w, tz = pz * inv * w * 2.0 + vz * 0.15 * w;   // pushed out from the body and dragged along with its motion
+    GSD[i * 2] += (tx - GSD[i * 2]) * a; GSD[i * 2 + 1] += (tz - GSD[i * 2 + 1]) * a; GSV[i * 2] *= 0.6; GSV[i * 2 + 1] *= 0.6;
+    GSF[i] = Math.max(GSF[i], w * flat * Math.min(1, 0.45 + sp * 0.2));
+  }
+}
+function grassStep(dt) {
+  const K = 55, C = 3.2;   // stiffness / damping: blades overshoot and wobble a couple of times before settling
+  for (let i = 0; i < GS * GS; i++) {
+    for (let j = i * 2; j < i * 2 + 2; j++) { GSV[j] += (-K * GSD[j] - C * GSV[j]) * dt; GSD[j] += GSV[j] * dt; }
+    if (GSF[i] > 0) GSF[i] = Math.max(0, GSF[i] - dt * (GSF[i] > 0.3 ? 0.09 : 0.25));   // pressed grass slowly stands back up
+    const h = THREE.DataUtils.toHalfFloat; GSH[i * 4] = h(GSD[i * 2]); GSH[i * 4 + 1] = h(GSD[i * 2 + 1]); GSH[i * 4 + 2] = h(GSF[i]);
+  }
+  GS_TEX.needsUpdate = true;
+}
 const grass = (() => {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.05, 0, 0, 0.05, 0, 0, 0, 1, 0]), 3));
@@ -479,9 +503,9 @@ const grass = (() => {
   for (let i = 0; i < GRASS_N; i++) { off[i * 4] = rnd() * GW; off[i * 4 + 1] = rnd() * GW; off[i * 4 + 2] = rnd(); off[i * 4 + 3] = rnd(); }
   g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); g.instanceCount = GRASS_N;
   const m = toon('#ffffff', {
-    kind: 'grass', extraUniforms: { uTrample: TRAMPLE_U },
-    vHead: 'attribute vec4 aOff; varying float vT; varying float vN; varying float vG; uniform sampler2D uTrample;\n',
-    fHead: 'varying float vT; varying float vN; varying float vG;\n',
+    kind: 'grass', extraUniforms: { uTrample: TRAMPLE_U, uGSim: GS_U },
+    vHead: 'attribute vec4 aOff; varying float vT; varying float vN; varying float vG; varying float vF; uniform sampler2D uTrample; uniform sampler2D uGSim;\n',
+    fHead: 'varying float vT; varying float vN; varying float vG; varying float vF;\n',
     vBegin: `vec3 transformed;
       { vec2 cen = uFocus.xz; vec2 wp = cen + mod(aOff.xy - cen + ${GW / 2}.0, ${GW}.0) - ${GW / 2}.0;
         vec4 hm = hmap(wp); float g = hm.g * step(0.1, hm.r);
@@ -490,17 +514,19 @@ const grass = (() => {
         float wind = sin(uTime*1.7 + wp.x*0.33 + wp.y*0.21)*0.5 + (vn(wp*0.12 + vec2(uTime*0.35, 0.0)) - 0.5)*1.2;
         vec2 bend = vec2(wind*0.32, wind*0.08) + vec2(aOff.z-0.5, 0.0)*0.25;
         float gg = gustAt(wp); bend += uWindDir.xz * gg * (0.6 + 0.25*sin(uTime*9.0 + wp.x*2.0)); vG = gg;
-        vec2 dp = wp - uPlayer.xz; float pd = length(dp);
-        bend += dp/max(pd,0.001) * smoothstep(1.2, 0.15, pd) * 0.7;
-        float hgt = 0.55*sc;
+        vec4 gs = texture2D(uGSim, wp/${(64 * 0.4).toFixed(1)}) * smoothstep(12.5, 10.5, length(wp - uFocus.xz));
+        bend += gs.rg * (0.8 + aOff.w*0.4); vF = gs.b;
+        float hgt = 0.78*sc*(1.0 - gs.b*0.55);
         float trm = texture2D(uTrample, (wp + 180.0)/360.0).r; hgt *= 1.0 - trm*0.7; bend += (vec2(h12(wp), h12(wp + 1.7)) - 0.5) * trm * 1.4;
-        transformed = vec3(wp.x + position.x*sc*1.2 + bend.x*t*t*hgt, hm.r + t*hgt*(1.0-0.25*length(bend)), wp.y + bend.y*t*hgt + 0.02);
+        vec2 bb = bend*t; float kl = inversesqrt(1.0 + dot(bb, bb));   // keep blade length when it bends over
+        transformed = vec3(wp.x + position.x*sc*1.2 + bb.x*t*hgt*kl, hm.r + t*hgt*kl, wp.y + bb.y*t*hgt*kl + 0.02);
         vT = t; vN = aOff.w; }`,
     fColor: `{ vec3 base = mix(vec3(0.27,0.44,0.18), vec3(0.36,0.55,0.22), vN);
       vec3 tip = mix(vec3(0.52,0.70,0.28), vec3(0.64,0.78,0.34), vN);
       vec3 c = mix(base, tip, vT);
       if (vN > 0.975 && vT > 0.75) c = vN > 0.988 ? vec3(0.95,0.55,0.22) : vec3(0.72,0.55,0.95);
       c *= 1.0 + vG*0.16*vT;
+      c = mix(c, c*vec3(1.12,1.12,0.86) + vec3(0.05,0.05,0.0), clamp(vF*1.4, 0.0, 0.75));
       c += vec3(1.0,0.72,0.38)*uRim*vT*vT*0.2;
       diffuseColor.rgb = c; }`,
   });
@@ -560,14 +586,16 @@ const mats = {
 const colliders = []; // {x,z,r,on:()=>bool}
 const oakTrunkG = mergeGeometries([prep(new THREE.CylinderGeometry(0.2, 0.34, 2.8, 7)).translate(0, 1.4, 0), prep(new THREE.CylinderGeometry(0.08, 0.14, 1.3, 5)).rotateZ(0.9).translate(0.55, 2.3, 0), prep(new THREE.CylinderGeometry(0.07, 0.12, 1.1, 5)).rotateZ(-0.8).rotateY(1.2).translate(-0.3, 2.4, 0.3)]);
 function oakParts(sd) { seed = sd; const p = [[0, 3.6, 0, 1.55]]; for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + rnd(), r = 1.05 + rnd() * 0.4; p.push([Math.cos(a) * r, 3.4 + (rnd() - 0.3) * 1.2, Math.sin(a) * r, 0.75 + rnd() * 0.35]); } p.push([0.2, 4.7, -0.1, 0.9]); return p; }
-const oakCanG = [canopyGeo(oakParts(11), [0, 3.6, 0]), canopyGeo(oakParts(77), [0, 3.6, 0])];
+const oakCanG = [canopyGeo(oakParts(11), [0, 3.6, 0]), canopyGeo(oakParts(77), [0, 3.6, 0])].map(g => g.scale(1.08, 1.12, 1.08).translate(0, 1.15, 0));
+oakTrunkG.scale(1, 1.42, 1);
 const pineG = mergeGeometries([prep(new THREE.ConeGeometry(1.5, 2.0, 7)).translate(0, 2.3, 0), prep(new THREE.ConeGeometry(1.2, 1.8, 7)).translate(0, 3.4, 0), prep(new THREE.ConeGeometry(0.85, 1.6, 7)).translate(0, 4.4, 0), prep(new THREE.ConeGeometry(0.5, 1.2, 7)).translate(0, 5.3, 0)]);
-const pineTrunkG = prep(new THREE.CylinderGeometry(0.14, 0.26, 2.0, 6)).translate(0, 1.0, 0);
+const pineTrunkG = prep(new THREE.CylinderGeometry(0.14, 0.26, 2.0, 6)).translate(0, 1.0, 0).scale(1, 1.4, 1);
+pineG.scale(1, 1.4, 1);
 const stumpG = mergeGeometries([prep(new THREE.CylinderGeometry(0.3, 0.36, 0.45, 7)).translate(0, 0.22, 0)]);
 const trees = [];
 function tryTree(x, z, kind, minD = 2.8) {
   for (const t of trees) if ((t.x - x) ** 2 + (t.z - z) ** 2 < minD * minD) return false;
-  const y = getH(x, z); trees.push({ x, z, y, kind, v: trees.length % 2, s: 0.62 + rnd() * 0.38, ry: rnd() * 6.28, hp: 4, alive: true, resp: 0, shake: 0 }); return true;
+  const y = getH(x, z); trees.push({ x, z, y, kind, v: trees.length % 2, s: 0.78 + rnd() * 0.42, ry: rnd() * 6.28, hp: 4, alive: true, resp: 0, shake: 0 }); return true;
 }
 seed = 4242;
 tryTree(ISLE.x + 0.5, ISLE.z - 0.5, 'oak');
@@ -849,7 +877,7 @@ const handLight = new THREE.PointLight('#ffb35c', 0, 9, 1.2); scene.add(handLigh
 const PITCH = 0.93;
 const camDir = new V3(0, -Math.sin(PITCH), -Math.cos(PITCH)), camUp = new V3(0, Math.cos(PITCH), -Math.sin(PITCH)), camRight = new V3(1, 0, 0);
 const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 170), rcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 170);
-const ZOOMS = [0.048, 0.06, 0.078]; let zoomI = 1;
+const ZOOMS = [0.021, 0.027, 0.037]; let zoomI = 1;
 let tw = 0, th = 0, ps = 2, rtC, rtN, rtR;
 const off = new THREE.Vector2();
 const normMat = new THREE.MeshNormalMaterial();
@@ -1921,6 +1949,11 @@ function update(dt) {
   if (P.wetT > 0 && !P.swim && !state.mounted && Math.random() < dt * 12 * Math.min(1, P.wetT / 5)) parts.emit(P.pos.x + (Math.random() - 0.5) * 0.4, P.pos.y + 0.4 + Math.random() * 1.1, P.pos.z + (Math.random() - 0.5) * 0.3, 0, -0.5, 0, 0.5, [0.75, 0.88, 1], 1, -9);
   if (HS.speed > 1 && sampleArr(GRS, HS.pos.x, HS.pos.z) > 0.3) trample(HS.pos.x, HS.pos.z, dt * 90 * Math.min(1, HS.speed / 8));
   if (!state.mounted && !P.swim && Math.hypot(P.vel.x, P.vel.z) > 1 && sampleArr(GRS, P.pos.x, P.pos.z) > 0.3) trample(P.pos.x, P.pos.z, dt * 22);
+  { const ddt = Math.min(dt, 1 / 30);
+    if (!P.swim) grassPush(P.pos.x, P.pos.z, state.mounted ? 0.5 : 0.85, P.vel.x, P.vel.z, ddt, state.mounted ? 0.3 : 0.75);
+    { const hf = new V3(Math.sin(HS.face), 0, Math.cos(HS.face)), hv = hf.clone().multiplyScalar(HS.speed); for (const o of [0.65, -0.6]) grassPush(HS.pos.x + hf.x * o, HS.pos.z + hf.z * o, 0.75, hv.x, hv.z, ddt, 0.9); }
+    for (const e of enemies) if (!e.dead && Math.hypot(e.pos.x - camFocus.x, e.pos.z - camFocus.z) < 12) grassPush(e.pos.x, e.pos.z, 0.6, (e.vel && e.vel.x) || 0, (e.vel && e.vel.z) || 0, ddt, 0.7);
+    grassStep(ddt); }
   trDecay += dt; if (trDecay > 3) { trDecay = 0; for (let i = 0; i < TRD.length; i++) if (TRD[i]) TRD[i]--; trDirty = true; }
   trT -= dt; if (trDirty && trT <= 0) { TRAMPLE_TEX.needsUpdate = true; trDirty = false; trT = 0.25; }
 
@@ -2347,7 +2380,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); refreshUI(); applySettings(); reveal();
   $('load').textContent = 'A knight, a horse, and a world to wander.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
