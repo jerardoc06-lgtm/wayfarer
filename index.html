@@ -729,9 +729,9 @@ function buildKnight() {
   const pl1 = piv(head, 0, 0.35, -0.07); M(SPH_L, mats.plume, pl1, [0, -0.01, -0.07], 0.06); M(SPH_L, mats.plume, pl1, [0, -0.05, -0.14], 0.055);
   const pl2 = piv(pl1, 0, -0.06, -0.17); M(SPH_L, mats.plume, pl2, [0, -0.03, -0.03], 0.048); M(SPH_L, mats.plume, pl2, [0, -0.08, -0.06], 0.04);
   for (const sd of [-1, 1]) { M(SPH, mats.steel, torso, [sd * 0.27, 0.5, 0], [0.13, 0.1, 0.14]); M(BOX, mats.gold, torso, [sd * 0.3, 0.45, 0], [0.12, 0.03, 0.2], [0, 0, sd * 0.4]); }
-  const cape = []; let cp = piv(torso, 0, 0.56, -0.17);
-  for (let i = 0; i < 3; i++) { M(BOX, mats.cloth, cp, [0, -0.13, 0], [0.42 + i * 0.03, 0.27, 0.03]); cape.push(cp); if (i < 2) cp = piv(cp, 0, -0.26, 0); }
-  M(BOX, mats.clothD, cp, [0, -0.27, 0.005], [0.5, 0.05, 0.035]);
+  const cape = [];
+  M(SPH, mats.clothD, torso, [0, 0.55, -0.06], [0.3, 0.075, 0.2]);                      // rolled mantle over the shoulders
+  for (const sd of [-1, 1]) { M(CYL, mats.gold, torso, [sd * 0.17, 0.52, 0.13], [0.045, 0.025, 0.045], [Math.PI / 2 - 0.3, 0, 0]); M(SPH_L, mats.steelD, torso, [sd * 0.17, 0.52, 0.15], 0.018); }
   const arms = [], legs = [];
   for (const sd of [-1, 1]) {
     const sh = piv(torso, sd * 0.3, 0.47, 0);
@@ -791,6 +791,75 @@ function buildHorse() {
   return { root, body, neck, head, legs, tail, tsegs, saddle, seat, mane };
 }
 const knight = buildKnight(); scene.add(knight.root);
+
+// ---------- cloth cape: verlet particles pinned across the shoulders, with body collisions, air drag, wind and buoyancy ----------
+const CAPE = (() => {
+  const CW = 7, CH = 10, LEN = 1.02, seg = LEN / (CH - 1), N = CW * CH;
+  const hem = [0.02, -0.07, 0.05, -0.1, 0.04, -0.06, 0.0];   // ragged hem lengths
+  const rest = [];                                              // torso-local rest pose
+  for (let r = 0; r < CH; r++) for (let c = 0; c < CW; c++) {
+    const u = c / (CW - 1) - 0.5, k = 1 - (2 * u) ** 2, f = r / (CH - 1);
+    const len = r === CH - 1 ? r * seg + hem[c] : r * seg;
+    rest.push(new V3(u * (0.5 + 0.26 * f), 0.56 - 0.055 * (2 * u) ** 2 - len, -0.12 - 0.08 * k - 0.05 * f + (c % 2 ? 0.018 : -0.018) * f));
+  }
+  const pos = rest.map(v => v.clone()), prv = rest.map(v => v.clone()), nrm = rest.map(() => new V3(0, 0, -1));
+  const cons = [], add = (a, b) => cons.push([a, b, rest[a].distanceTo(rest[b])]);
+  for (let r = 0; r < CH; r++) for (let c = 0; c < CW; c++) { const i = r * CW + c;
+    if (c < CW - 1) add(i, i + 1); if (r < CH - 1) add(i, i + CW);
+    if (c < CW - 2) add(i, i + 2); if (r < CH - 2) add(i, i + 2 * CW);          // bend resistance: keeps heavy-fabric folds instead of crumpling
+    if (c < CW - 1 && r < CH - 1) { add(i, i + CW + 1); add(i + 1, i + CW); } }  // shear
+  const tether = rest.map((v, i) => v.distanceTo(rest[i % CW]) * 1.03);
+  const geo = new THREE.BufferGeometry(), pa = new THREE.BufferAttribute(new Float32Array(N * 3), 3); pa.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('position', pa);
+  const idx = [], idxB = [];
+  for (let r = 0; r < CH - 1; r++) for (let c = 0; c < CW - 1; c++) { const a = r * CW + c, b = a + 1, d = a + CW, e = d + 1; idx.push(a, d, b, b, d, e); idxB.push(a, b, d, b, e, d); }
+  geo.setIndex(idx); const geoB = new THREE.BufferGeometry(); geoB.setAttribute('position', pa); geoB.setIndex(idxB);
+  const outer = new THREE.Mesh(geoB, mats.cloth), inner = new THREE.Mesh(geo, mats.clothD);   // red outside, dark lining inside
+  for (const m of [outer, inner]) { m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.layers.enable(2); scene.add(m); }
+  const W = new THREE.Matrix4(), tmp = new V3(), tmp2 = new V3(), anc = [];
+  let init = false; const lastA = new V3();
+  const bodies = [];   // [a, b, r] capsules (a === b → sphere)
+  function capsule(p, a, b, r) {
+    tmp.subVectors(b, a); const L2 = tmp.lengthSq(); let t = L2 > 0 ? clamp(tmp2.subVectors(p, a).dot(tmp) / L2, 0, 1) : 0;
+    tmp2.copy(a).addScaledVector(tmp, t); const d = p.distanceTo(tmp2); if (d < r) { if (d < 1e-5) p.z += r; else p.sub(tmp2).multiplyScalar(r / d).add(tmp2); }
+  }
+  const wp = (o, x, y, z) => o.localToWorld(new V3(x, y, z));
+  function reset() { for (let i = 0; i < N; i++) { pos[i].copy(rest[i]).applyMatrix4(W); prv[i].copy(pos[i]); } }
+  function step(dt, K, mounted, ext) {
+    K.root.updateWorldMatrix(true, true); W.copy(K.torso.matrixWorld);
+    tmp.set(0, 0.5, 0).applyMatrix4(W); if (!init || tmp.distanceTo(lastA) > 1.5) { reset(); init = true; } lastA.copy(tmp);
+    for (let c = 0; c < CW; c++) anc[c] = rest[c].clone().applyMatrix4(W);
+    bodies.length = 0;
+    bodies.push([wp(K.torso, 0, 0.34, 0), wp(K.torso, 0, 0.34, 0), 0.25], [wp(K.torso, 0, 0.12, 0), wp(K.hips, 0, -0.05, 0), 0.22]);
+    for (const L of K.legs) bodies.push([wp(L.hp, 0, -0.05, 0), wp(L.kn, 0, 0, 0), 0.12], [wp(L.kn, 0, 0, 0), wp(L.kn, 0, -0.36, 0), 0.1]);
+    if (mounted) { const f = new V3(Math.sin(ext.hf), 0, Math.cos(ext.hf)), h = wp(K.hips, 0, -0.32, 0); bodies.push([h.clone().addScaledVector(f, 0.5), h.clone().addScaledVector(f, -0.95), 0.33]); }
+    const wind = U.uWindDir.value, ws = 0.6 + ext.gust * 3.2, sub = dt > 1e-4 ? 2 : 0, h = Math.min(dt, 1 / 30) / 2;
+    for (let s = 0; s < sub; s++) {
+      for (let i = CW; i < N; i++) {
+        const p = pos[i], q = prv[i], vx = (p.x - q.x) / h, vy = (p.y - q.y) / h, vz = (p.z - q.z) / h, n = nrm[i];
+        const wet = p.y < 0.02 && ext.inWater;   // floating in water: buoyant and heavily damped
+        const wx = wind.x * ws * (1 + 0.35 * Math.sin(time * 3.1 + i)), wz = wind.z * ws * (1 + 0.35 * Math.cos(time * 2.7 + i * 0.7));
+        const rx = vx - (wet ? 0 : wx), ry = vy, rz = vz - (wet ? 0 : wz), dn = rx * n.x + ry * n.y + rz * n.z;
+        const cd = wet ? 6 : 2.6, ax = -cd * dn * n.x - 0.25 * rx, ay = (wet ? 2.5 : -9.8) - cd * dn * n.y - 0.25 * ry, az = -cd * dn * n.z - 0.25 * rz;   // air pushes on the cloth face → billowing
+        const damp = wet ? 0.9 : 0.995;
+        const nx = p.x + (p.x - q.x) * damp + ax * h * h, ny = p.y + (p.y - q.y) * damp + ay * h * h, nz = p.z + (p.z - q.z) * damp + az * h * h;
+        q.copy(p); p.set(nx, ny, nz);
+      }
+      for (let c = 0; c < CW; c++) { prv[c].copy(pos[c]); pos[c].copy(anc[c]); }
+      for (let it = 0; it < 4; it++) {
+        for (const [a, b, d] of cons) { const A = pos[a], B = pos[b]; tmp.subVectors(B, A); const L = tmp.length() || 1e-6, k = (L - d) / L;
+          const wa = a < CW ? 0 : 1, wb = b < CW ? 0 : 1, sw = wa + wb; if (!sw) continue; A.addScaledVector(tmp, k * wa / sw); B.addScaledVector(tmp, -k * wb / sw); }
+        for (let i = CW; i < N; i++) { const p = pos[i]; for (const [a, b, r] of bodies) capsule(p, a, b, r);
+          const A = anc[i % CW], d = p.distanceTo(A); if (d > tether[i]) p.sub(A).multiplyScalar(tether[i] / d).add(A);
+          const gy = ext.ground(p.x, p.z) + 0.03; if (p.y < gy) p.y = gy; }
+      }
+    }
+    if (!Number.isFinite(pos[N - 1].x + pos[N - 1].y + pos[N - 1].z)) reset();
+    const arr = pa.array; for (let i = 0; i < N; i++) { arr[i * 3] = pos[i].x; arr[i * 3 + 1] = pos[i].y; arr[i * 3 + 2] = pos[i].z; }
+    pa.needsUpdate = true; geo.computeVertexNormals(); geoB.computeVertexNormals();
+    const na = geoB.attributes.normal.array; for (let i = 0; i < N; i++) nrm[i].set(na[i * 3], na[i * 3 + 1], na[i * 3 + 2]);
+  }
+  return { step, outer, inner, reset: () => { init = false; } };
+})();
 const horse = buildHorse(); scene.add(horse.root);
 
 // ================= PARTICLES =================
@@ -2174,11 +2243,7 @@ function update(dt) {
     const csp = mounted ? HS.speed : kk.sp, fa = kk.fa;
     const T = clamp(0.12 + csp * 0.075 - fa * 0.025 + (mounted ? 0.35 : 0) + (P.roll > 0 ? 0.8 : 0) + (P.swim && !mounted && Math.hypot(P.vel.x, P.vel.z) > 0.4 ? 1.0 : 0), -0.25, 1.6);
     const fk = Math.min(1, csp / 5);
-    K.cape[0].rotation.x = springs.cape[0].step(T, dt) + Math.sin(time * (8 + csp)) * 0.04 * fk;
-    K.cape[1].rotation.x = springs.cape[1].step(T * 0.35, dt) + Math.sin(time * (9 + csp) - 1) * 0.08 * fk;
-    K.cape[2].rotation.x = springs.cape[2].step(T * 0.25, dt) + Math.sin(time * (10 + csp) - 2) * 0.12 * fk;
-    K.cape[0].rotation.z = springs.capeZ.step(clamp(-kk.ra * 0.02 + kk.yr * 0.12 + (spinAng ? -0.6 : 0), -0.6, 0.6), dt);
-    K.cape[1].rotation.z = K.cape[0].rotation.z * 0.4; K.cape[2].rotation.z = Math.sin(time * 7) * 0.05 * fk;
+    CAPE.step(dt, K, mounted, { hf: HS.face, gust, inWater: P.swim || getH(P.pos.x, P.pos.z) < 0, ground: getH });
     K.plume[0].rotation.x = springs.plume[0].step(clamp(0.05 + csp * 0.035 - fa * 0.012, -0.3, 0.6), dt);
     K.plume[1].rotation.x = springs.plume[1].step(clamp(csp * 0.03, 0, 0.4), dt) + Math.sin(time * 14) * 0.06 * fk;
     for (const k in K.tools) K.tools[k].visible = k === holding;
