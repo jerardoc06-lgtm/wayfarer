@@ -816,7 +816,8 @@ const CAPE = (() => {
   const outer = new THREE.Mesh(geoB, mats.cloth), inner = new THREE.Mesh(geo, mats.clothD);   // red outside, dark lining inside
   for (const m of [outer, inner]) { m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.layers.enable(2); scene.add(m); }
   const W = new THREE.Matrix4(), tmp = new V3(), tmp2 = new V3(), anc = [];
-  let init = false; const lastA = new V3();
+  let init = false; const lastA = new V3(); let lastYaw = 0; const Winv = new THREE.Matrix4(), lp = new V3(), _ax = new V3(0, 1, 0);
+  const rowF = rest.map((v, i) => Math.floor(i / CW) / (CH - 1));
   const bodies = [];   // [a, b, r] capsules (a === b → sphere)
   function capsule(p, a, b, r) {
     tmp.subVectors(b, a); const L2 = tmp.lengthSq(); let t = L2 > 0 ? clamp(tmp2.subVectors(p, a).dot(tmp) / L2, 0, 1) : 0;
@@ -828,6 +829,11 @@ const CAPE = (() => {
     K.root.updateWorldMatrix(true, true); W.copy(K.torso.matrixWorld);
     tmp.set(0, 0.5, 0).applyMatrix4(W); if (!init || tmp.distanceTo(lastA) > 1.5) { reset(); init = true; } lastA.copy(tmp);
     for (let c = 0; c < CW; c++) anc[c] = rest[c].clone().applyMatrix4(W);
+    Winv.copy(W).invert();
+    { // carry most of a body turn into the cloth, so sharp turns swing it round the back instead of through the body
+      const yaw = Math.atan2(W.elements[8], W.elements[10]); let dy = yaw - lastYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); lastYaw = yaw;
+      if (Math.abs(dy) > 0.01) { const piv = tmp.set(0, 0.4, 0).applyMatrix4(W).clone(), rot = dy * 0.75;
+        for (let i = CW; i < N; i++) for (const p of [pos[i], prv[i]]) p.sub(piv).applyAxisAngle(_ax, rot).add(piv); } }
     bodies.length = 0;
     bodies.push([wp(K.torso, 0, 0.34, 0), wp(K.torso, 0, 0.34, 0), 0.25], [wp(K.torso, 0, 0.12, 0), wp(K.hips, 0, -0.05, 0), 0.22]);
     for (const L of K.legs) bodies.push([wp(L.hp, 0, -0.05, 0), wp(L.kn, 0, 0, 0), 0.12], [wp(L.kn, 0, 0, 0), wp(L.kn, 0, -0.36, 0), 0.1]);
@@ -850,6 +856,9 @@ const CAPE = (() => {
           const wa = a < CW ? 0 : 1, wb = b < CW ? 0 : 1, sw = wa + wb; if (!sw) continue; A.addScaledVector(tmp, k * wa / sw); B.addScaledVector(tmp, -k * wb / sw); }
         for (let i = CW; i < N; i++) { const p = pos[i]; for (const [a, b, r] of bodies) capsule(p, a, b, r);
           const A = anc[i % CW], d = p.distanceTo(A); if (d > tether[i]) p.sub(A).multiplyScalar(tether[i] / d).add(A);
+          lp.copy(p).applyMatrix4(Winv);   // never in front of the body: stay behind the back plane, except out past the shoulders/hips
+          const zmax = -0.1 + 0.06 * rowF[i] + clamp((Math.abs(lp.x) - 0.24) * 1.5, 0, 0.3);
+          if (lp.z > zmax) { lp.z = zmax; p.copy(lp).applyMatrix4(W); }
           const gy = ext.ground(p.x, p.z) + 0.03; if (p.y < gy) p.y = gy; }
       }
     }
@@ -2445,7 +2454,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); refreshUI(); applySettings(); reveal();
   $('load').textContent = 'A knight, a horse, and a world to wander.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
