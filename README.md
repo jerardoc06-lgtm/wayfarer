@@ -17,8 +17,8 @@ python3 -m http.server 8000
 
 | Action | Keyboard / mouse | Touch |
 | --- | --- | --- |
-| Move | WASD / arrows | Left-side joystick |
-| Sprint / slow the horse | Shift | Run |
+| Walk | WASD / arrows | Left-side joystick |
+| Run / gallop | Hold Shift | Run (toggle) |
 | Use item / attack | Space, J or click | Big button |
 | 3-hit combo | Tap attack again | Tap again |
 | Charged spin | Hold attack (sword) | Hold |
@@ -29,7 +29,7 @@ python3 -m http.server 8000
 | Hotbar | 1–7 | Tap slot |
 | Craft · zoom · mute | C · Z · M | Buttons |
 
-**Controller:** left stick move · A / RT attack (hold to charge) · B roll · LB block · X ride / rest · Y whistle · RB / d-pad items · LT sprint · Back craft · Start menu. Rumble on supported pads.
+**Controller:** left stick walk · click left stick to toggle run / gallop · A / RT attack (hold to charge) · B roll · LT block · X ride / rest · Y whistle · LB / RB items · Back craft · Start menu. On-screen touch buttons hide while a controller is in use. Rumble on supported pads.
 
 ## Features
 

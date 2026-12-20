@@ -116,7 +116,7 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #compass{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);padding:4px 10px;display:none;align-items:center;gap:8px;font-size:14px}
 #cArrow{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:12px solid var(--gold);display:inline-block}
 #editBar{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);padding:12px;display:none;text-align:center;width:min(360px,90vw)}
-.paused #touch,.paused #compass{display:none!important}
+.paused #touch,.paused #compass,.pad #touch{display:none!important}
 .editing #btns button{outline:2px dashed var(--gold);outline-offset:2px}
 @media (max-width:560px){#compass{top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 64px)}}
 </style>
@@ -133,9 +133,9 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
   </section>
   <section id="t_map"><canvas id="mapC" width="241" height="241"></canvas><div style="font-size:14px;color:var(--dim)">Gold: you · brown: horse · orange: fires and torches. The map fills in as you explore.</div></section>
   <section id="t_help">
-    <h3>Keyboard &amp; mouse</h3><ul><li>WASD move · Shift sprint · Space/J/click attack (hold to charge)</li><li>K or right-click roll · Q/F block (time it to parry) · E ride / rest</li><li>1–7 items · H whistle · C craft · Z zoom · M mute · Esc menu</li></ul>
+    <h3>Keyboard &amp; mouse</h3><ul><li>WASD walk · hold Shift to run or gallop · Space/J/click attack (hold to charge)</li><li>K or right-click roll · Q/F block (time it to parry) · E ride / rest</li><li>1–7 items · H whistle · C craft · Z zoom · M mute · Esc menu</li></ul>
     <h3>Touch</h3><ul><li>Left side joystick · big button uses your item (hold to charge)</li><li>Roll · Block · Ride/Rest · Run · Craft — move them in Settings</li></ul>
-    <h3>Controller</h3><ul><li>Left stick move · A/RT attack · B roll · LB block · X ride/rest · Y whistle</li><li>RB / d-pad items · LT sprint · Back craft · Start menu</li></ul>
+    <h3>Controller</h3><ul><li>Left stick walk · click left stick to toggle run / gallop · A/RT attack · B roll · LT block</li><li>X ride/rest · Y whistle · LB / RB items · Back craft · Start menu</li></ul>
   </section>
 </div>
 <div id="photo" class="pn"><span>Photo mode — move to pan, Z to zoom</span><label style="display:flex;gap:6px;align-items:center">Time<input type="range" id="pTime" min="0" max="1000"></label><button id="pExit">Exit</button></div>
@@ -145,7 +145,7 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
   <h1>Wayfarer</h1>
   <p id="load">Raising the dunes…</p>
   <ul id="keys">
-    <li><b>WASD / arrows</b>Move (Shift to sprint or slow the horse)</li>
+    <li><b>WASD / arrows</b>Walk (hold Shift to run, or gallop on horseback)</li>
     <li><b>Space / J / click</b>Use the item in your hand</li>
     <li><b>E</b>Mount or dismount your horse</li>
     <li><b>1–7</b>Sword, axe, pickaxe, torch, campfire, salve, whistle</li>
@@ -153,7 +153,7 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
     <li><b>Hold attack</b>Charge a spinning heavy strike</li>
     <li><b>K / right-click</b>Dodge roll (on horseback: charge)</li>
     <li><b>Q / F (hold)</b>Block · tap just before a hit to parry</li>
-    <li><b>Controller</b>A attack · B roll · LB block · X ride/rest · Y whistle · RB / d-pad items · LT sprint · Start craft</li>
+    <li><b>Controller</b>A attack · B roll · LT block · X ride/rest · Y whistle · LB / RB items · click left stick to run · Start menu</li>
     <li><b>C · Z · M</b>Craft · zoom · mute</li>
   </ul>
   <p>Chop trees for wood, mine rocks for stone, slay slimes and scarabs for gel and chitin. Swim across deep water. Rest by fire to heal.</p>
@@ -369,7 +369,7 @@ const terrainMat = toon('#ffffff', {
     diffuseColor.rgb += sp*0.12*(1.0 - uRain);
     diffuseColor.rgb *= 1.0 - 0.16*uRain;
     float h = vWPos.y;
-    if (uWet > 0.05 && h > 0.25) { float pn = vn(vWPos.xz*0.17)*0.7 + vn(vWPos.xz*0.55 + 3.1)*0.3; if (pn > 0.84 - uWet*0.05 && hm.b < 0.6 && hm.g > 0.2) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34,0.44,0.56), 0.62); isPud = 1.0; } }
+    if (uWet > 0.3 && h > 0.25) { float pn = vn(vWPos.xz*0.42)*0.7 + vn(vWPos.xz*1.1 + 3.1)*0.3; if (pn > 0.87 - uWet*0.03 && hm.b < 0.6 && hm.g > 0.2) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.26,0.4,0.5), 0.55); isPud = 1.0; } }
     float sea = 1.0 - smoothstep(-58.0, -42.0, vWPos.x);
     float pk = 1.0 - smoothstep(16.0, 24.0, length(vWPos.xz - vec2(${POND.x.toFixed(1)}, ${POND.z.toFixed(1)})));
     float amp = sea*0.3 + pk*0.06;
@@ -898,7 +898,7 @@ const post = new THREE.ShaderMaterial({
     col = mix(vec3(l), col, 1.12);
     col = mix(col, col*vec3(0.85,0.92,1.15), (1.0-uDay)*0.5);
     vec2 wq = floor(px) + uCamFull;
-    if (uFog > 0.01) { float fn = pvn(wq*0.016 + vec2(uTime*0.05, uTime*0.012))*0.65 + pvn(wq*0.045 - vec2(uTime*0.09, 0.0))*0.35; vec3 fogC = mix(vec3(0.32,0.38,0.52), vec3(0.86,0.9,0.92), uDay); col = mix(col, fogC, uFog*clamp((fn - 0.3)*1.3, 0.0, 0.6)); }
+    if (uFog > 0.01) { float fn = pvn(wq*0.016 + vec2(uTime*0.05, uTime*0.012))*0.65 + pvn(wq*0.045 - vec2(uTime*0.09, 0.0))*0.35; vec3 fogC = mix(vec3(0.32,0.38,0.52), vec3(0.86,0.9,0.92), uDay); float fa = uFog*clamp((fn - 0.25)*0.8, 0.0, 0.32); fa += (B4(floor(px) + uCamTex) - 0.5)*0.14*step(0.015, fa); col = mix(col, col*0.55 + fogC*0.5, clamp(fa, 0.0, 0.36)); }
     if (uSand > 0.01) { float s1 = pvn(vec2(wq.x*0.03 - uTime*9.0, wq.y*0.35)); float s2 = pvn(wq*0.01 - vec2(uTime*1.5, 0.0)); vec3 sc = mix(vec3(0.42,0.3,0.22), vec3(0.93,0.72,0.48), uDay); col = mix(col, sc*(0.85 + 0.25*s1), uSand*clamp(0.12 + 0.35*s2 + 0.25*step(0.72, s1), 0.0, 0.6)); }
     col = mix(col, vec3(dot(col, vec3(0.299,0.587,0.114)))*vec3(0.9,0.96,1.06), 0.3*uRainP); col *= 1.0 - 0.1*uRainP;
     col = mix(col, vec3(0.95,0.97,1.0), uFlash*0.65);
@@ -1146,7 +1146,7 @@ addEventListener('keydown', e => {
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyQ' || e.code === 'KeyF') blockKey = false; if (['Space', 'KeyJ'].includes(e.code)) actHeld = false; });
-addEventListener('pointerdown', () => SFX.init(), true);
+addEventListener('pointerdown', e => { SFX.init(); if (e.pointerType === 'touch') document.body.classList.remove('pad'); }, true);
 canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { startGame(); if (e.button === 2) { doDodge(); return; } actHeld = true; press(); } });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse') actHeld = false; });
@@ -1175,7 +1175,7 @@ function startGame() { if (started) return; started = true; SFX.init(); $('intro
 $('intro').addEventListener('pointerdown', e => { e.preventDefault(); startGame(); });
 
 // ================= GAMEPAD =================
-const GP = { prev: [], sel: 0, was: false };
+const GP = { prev: [], sel: 0, was: false }; let padRunT = false;
 function activePad() { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps) if (p && p.connected) return p; return null; }
 function rumble(ms, s, w) { try { const gp = activePad(); gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: w }); } catch (e) {} }
 addEventListener('gamepadconnected', () => toast('Controller connected'));
@@ -1185,6 +1185,7 @@ function pollPad() {
   const dz = v => Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82;
   const b = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5)), e = i => b(i) && !GP.prev[i];
   const any = gp.buttons.some((x, i) => b(i)) || Math.abs(gp.axes[0] || 0) > 0.5 || Math.abs(gp.axes[1] || 0) > 0.5;
+  if (any && !document.body.classList.contains('pad')) document.body.classList.add('pad');
   if (any && !started) { SFX.init(); startGame(); }
   if (photo) { padMv.set(dz(gp.axes[0] || 0), dz(gp.axes[1] || 0)); if (e(1) || e(9)) exitPhoto(); GP.prev = gp.buttons.map((x, i) => b(i)); return; }
   if (paused) { padMv.set(0, 0); if (e(1) || e(9)) closeMenu(); if (e(5)) nextTab(1); if (e(4)) nextTab(-1); GP.prev = gp.buttons.map((x, i) => b(i)); return; }
@@ -1198,13 +1199,13 @@ function pollPad() {
     if (e(1) || e(8)) toggleCraft();
   } else {
     padMv.set(dz(gp.axes[0] || 0), dz(gp.axes[1] || 0));
-    padRun = b(6) || b(10); padBlock = b(4);
+    if (e(10)) { padRunT = !padRunT; toast(padRunT ? 'Running' : 'Walking'); } padRun = padRunT; padBlock = b(6);
     const atk = b(0) || b(7);
     if (atk && !GP.act) { actHeld = true; press(); GP.act = true; } else if (!atk && GP.act) { actHeld = false; GP.act = false; }
     if (e(1)) doDodge();
     if (e(2)) interact();
     if (e(3)) useWhistle();
-    if (e(14)) selectSlot((state.slot + SLOTS.length - 1) % SLOTS.length);
+    if (e(4) || e(14)) selectSlot((state.slot + SLOTS.length - 1) % SLOTS.length);
     if (e(5) || e(15)) selectSlot((state.slot + 1) % SLOTS.length);
     if (e(9)) toggleMenu();
     if (e(8)) { GP.sel = 0; toggleCraft(); }
@@ -1861,7 +1862,7 @@ function update(dt) {
   const want = new V3(iv.x, 0, iv.y);
   if (P.mountAnim) { HS.speed = Math.max(0, HS.speed - 20 * dt); HS.pos.y = getH(HS.pos.x, HS.pos.z); }
   else if (state.mounted) {
-    const mag = want.length(); const top = isTouch ? (mag > 0.85 && !runHeld ? 12 : 5.5) : (run ? 5.5 : 12);
+    const mag = want.length(); const top = run ? 12 : 3.8;
     let target = mag > 0.05 ? top * Math.min(1, mag * 1.2) : 0;
     if (HS.rear > 0 || HS.skid > 0) target = 0;
     if (HS.charge > 0) { HS.charge -= dt; target = 16.5; }
@@ -1886,7 +1887,7 @@ function update(dt) {
     else if (P.swim && depth < 0.85) P.swim = false;
     const sprint = run && !P.exhausted && want.lengthSq() > 0.01 && P.charge < 0; P.sprinting = sprint;
     if (sprint) { state.st -= 16 * dt; P.stT = 0; }
-    const sp = P.swim ? (sprint ? 3.8 : 2.6) : (sprint ? 6.6 : 4.3) * (depth > 0.3 ? 0.6 : 1) * (P.atk >= 0 ? 0.45 : 1) * (P.charge >= 0 || P.block ? 0.4 : 1);
+    const sp = P.swim ? (sprint ? 3.8 : 2.6) : (sprint ? 6.4 : 3.2) * (depth > 0.3 ? 0.6 : 1) * (P.atk >= 0 ? 0.45 : 1) * (P.charge >= 0 || P.block ? 0.4 : 1);
     const tv = want.clone().multiplyScalar(sp);
     if (P.roll > 0) { P.roll -= dt; const u = 1 - Math.max(0, P.roll) / 0.42; P.vel.copy(P.rollDir).multiplyScalar(10.5 * (1 - u * 0.65)); if (P.roll <= 0) { P.roll = 0; P.rollEnd = true; } }
     else if (P.lunge <= 0) { const ac = (P.swim ? 4 : 14) * dt; P.vel.x += (tv.x - P.vel.x) * Math.min(1, ac); P.vel.z += (tv.z - P.vel.z) * Math.min(1, ac); }
@@ -1994,7 +1995,7 @@ function update(dt) {
     const K = knight, mounted = state.mounted, MA = P.mountAnim;
     if (!mounted && !MA) kin(P.kin, P.pos.x, P.pos.z, P.face, dt); else { P.kin.px = P.pos.x; P.kin.pz = P.pos.z; }
     const kk = mounted ? HS.kin : P.kin;
-    const sp = mounted || MA ? 0 : Math.hypot(P.vel.x, P.vel.z); const amt = clamp(sp / 4.3, 0, 1.4) * (P.roll > 0 ? 0 : 1);
+    const sp = mounted || MA ? 0 : Math.hypot(P.vel.x, P.vel.z); const amt = clamp(sp / 3.3, 0, 1.4) * (P.roll > 0 ? 0 : 1);
     let snap = P.roll > 0 || P.rollEnd; P.rollEnd = false;
     const runK = smooth(4.6, 6.4, sp), aC = Math.min(1, amt);
     let tx0 = 0, ty0 = 0, tz0 = 0, hx = 0;
