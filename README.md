@@ -23,11 +23,13 @@ python3 -m http.server 8000
 | 3-hit combo | Tap attack again | Tap again |
 | Charged spin | Hold attack (sword) | Hold |
 | Dodge roll (mounted: charge) | K or right-click | Roll |
-| Mount / dismount | E | Ride |
+| Block (tap just before a hit to parry) | Q or F (hold) | Block |
+| Menu (settings, map, photo mode) | Esc | Menu |
+| Mount / dismount, rest at a campfire at night | E | Ride / Rest |
 | Hotbar | 1–7 | Tap slot |
 | Craft · zoom · mute | C · Z · M | Buttons |
 
-**Controller:** left stick move · A / RT attack (hold to charge) · B roll · X ride · Y whistle · LB / RB items · LT sprint · Start craft (d-pad + A to craft) · Back zoom. Rumble on supported pads.
+**Controller:** left stick move · A / RT attack (hold to charge) · B roll · LB block · X ride / rest · Y whistle · RB / d-pad items · LT sprint · Back craft · Start menu. Rumble on supported pads.
 
 ## Features
 
@@ -42,4 +44,11 @@ python3 -m http.server 8000
 - Tool-specific swings: side chop for the axe, vertical mining strike for the pickaxe
 - Walk / run / idle cycles with pelvis twist, knee lift and ankle roll; swimming in deep water
 - Synthesized sound (Web Audio, no audio files)
+- Block, timed parry and riposte; lock-on marker; enemy health pips; enemies that surround, circle, take turns and retreat
+- Horse that follows you, nuzzles, spooks from enemies, shakes itself dry and jumps small obstacles
+- Character reactions: shivering, shielding from sand, warming hands, panting; axe sticks in trunks, pickaxe recoils
+- Survival: torches and campfires burn out, exposure in storms, sleep at a campfire until morning
+- Night sky and moon reflected in water, puddles, trampled grass trails, wakes, ambient occlusion
+- Pause menu with volume, graphics quality (lighter default on phones), calm mode, movable touch buttons, an explorable map and photo mode
+- Generative music that follows time of day, weather and combat; reverb that changes with surroundings
 - Autosave to the browser's local storage
