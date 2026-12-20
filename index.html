@@ -720,7 +720,7 @@ function buildKnight() {
     legs.push({ hp, kn, boot });
   }
   // tools in right hand (+y along tool, rotated so tool points forward)
-  const hold = piv(arms[1].hand, 0, -0.02, 0.02); hold.rotation.x = Math.PI / 2;
+  const hold = piv(arms[0].hand, 0, -0.02, 0.02); hold.rotation.x = Math.PI / 2;
   const tools = {};
   tools.sword = piv(hold); M(BOX, mats.steel, tools.sword, [0, 0.55, 0], [0.06, 0.82, 0.018]); M(BOX, mats.white, tools.sword, [0.012, 0.55, 0.011], [0.015, 0.78, 0.004]); M(BOX, mats.gold, tools.sword, [0, 0.13, 0], [0.26, 0.04, 0.05]); M(BOX, mats.leather, tools.sword, [0, 0.03, 0], [0.04, 0.16, 0.04]); M(SPH_L, mats.gold, tools.sword, [0, -0.07, 0], 0.035);
   tools.axe = piv(hold); M(CYL, mats.wood, tools.axe, [0, 0.32, 0], [0.025, 0.8, 0.025]); M(BOX, mats.steel, tools.axe, [0.1, 0.64, 0], [0.22, 0.17, 0.035]); M(BOX, mats.steelD, tools.axe, [0.21, 0.64, 0], [0.04, 0.24, 0.04]);
@@ -1310,7 +1310,7 @@ function parry(e) {
   for (const m of e.mats) m.emissive.setRGB(0.9, 0.8, 0.3); e.hitT = 0.12;
   hitStop = Math.max(hitStop, 0.18); shake = Math.max(shake, 0.2); P.riposte = 1.4;
   floatText(P.pos.clone().setY(P.pos.y + 2.3), 'Parry!', '#ffd25a', true); SFX.clang(true);
-  const hp = new V3(); knight.arms[1].hand.getWorldPosition(hp); burst(hp.x, hp.y, hp.z, 18, [1, 0.88, 0.45], 3.5, 2.5, 0.35, 1, -4); rumble(160, 0.5, 0.9);
+  const hp = new V3(); knight.arms[0].hand.getWorldPosition(hp); burst(hp.x, hp.y, hp.z, 18, [1, 0.88, 0.45], 3.5, 2.5, 0.35, 1, -4); rumble(160, 0.5, 0.9);
 }
 function exhaustedFlash() { P.flashT = 0.35; }
 function doDodge() {
@@ -1561,7 +1561,7 @@ function hurtPlayer(d, dir, src) {
   if (P.iframe > 0 && !P.dead) { if (!P.dodgeMsg) { P.dodgeMsg = true; floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Dodged', '#bfe7ff'); } return; }
   if (P.block && src && !P.dead && fwd(P.face).dot(dir.clone().negate()) > 0.15) {
     if (P.blockT < 0.3) { parry(src); return; }
-    state.st -= 20; P.stT = 0; SFX.clang(false); const hp = new V3(); knight.arms[1].hand.getWorldPosition(hp); burst(hp.x, hp.y, hp.z, 10, [1, 1, 0.95], 3, 2, 0.25, 1, -4);
+    state.st -= 20; P.stT = 0; SFX.clang(false); const hp = new V3(); knight.arms[0].hand.getWorldPosition(hp); burst(hp.x, hp.y, hp.z, 10, [1, 1, 0.95], 3, 2, 0.25, 1, -4);
     P.vel.addScaledVector(dir, 3); src.kb.copy(dir).negate().multiplyScalar(4);
     if (state.st <= 0) { state.st = 0; P.guardBreak = 0.9; P.block = false; P.flinch = 0.3; floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Guard broken', '#ff9a7a'); d = Math.round(d * 0.5); }
     else { floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Blocked', '#d8dde4'); rumble(80, 0.3, 0.4); return; }
@@ -1778,14 +1778,14 @@ function updateWildlife(dt) { updateBirds(dt); updateFish(dt); updateCrabs(dt); 
 
 // ================= SKY =================
 const C_SUN = C('#fff0d8'), C_GOLD = C('#ffab66'), C_MOON = C('#8fa6e8'), C_SKY = C('#a8cde8'), C_SKYN = C('#33467e'), C_GR = C('#6e5c44'), C_GRN = C('#26253a'), C_SKYG = C('#e8a679');
+const SUN_DIR = new V3(-0.5, 0.8, 0.42).normalize();
 function updateSky() {
   const a = (state.t - 0.25) * Math.PI * 2, el = Math.sin(a);
   const day = smooth(-0.1, 0.14, el), gold = 1 - smooth(0.06, 0.42, el);
   U.uDay.value = day;
-  const aq = Math.round(a / (TAU / 720)) * (TAU / 720), elq = Math.sin(aq);
-  const sd = new V3(-Math.cos(aq) * 0.9, Math.max(elq, 0) + 0.38, 0.55).normalize();
+  const sd = SUN_DIR;
   const md = new V3(0.35, 0.85, 0.55).normalize();
-  const dir = md.clone().lerp(sd, Math.round(day * 40) / 40).normalize(); U.uSunDir.value.copy(dir);
+  const dir = md.clone().lerp(sd, day).normalize(); U.uSunDir.value.copy(dir);
   const sc = C_SUN.clone().lerp(C_GOLD, gold); const col = C_MOON.clone().lerp(sc, day);
   sun.color.copy(col); sun.intensity = lerp(1.9, 2.5, day) * (1 - 0.5 * U.uOvercast.value); U.uSunCol.value.copy(col);
   hemi.color.copy(C_SKYN.clone().lerp(C_SKY.clone().lerp(C_SKYG, gold * 0.6), day)); hemi.groundColor.copy(C_GRN.clone().lerp(C_GR, day)); hemi.intensity = lerp(1.45, 1.5, day); hemi.color.lerp(C('#8a94a0').multiplyScalar(lerp(0.4, 1, day)), U.uOvercast.value * 0.6);
@@ -1839,7 +1839,7 @@ function update(dt) {
   if (P.roll > 0 || P.mountAnim) { actPress = false; }
   else if (P.charge >= 0) {
     if (actHeld && !P.dead) {
-      const was = P.charge; P.charge += dt; const hp2 = new V3(); knight.arms[1].hand.getWorldPosition(hp2);
+      const was = P.charge; P.charge += dt; const hp2 = new V3(); knight.arms[0].hand.getWorldPosition(hp2);
       if (was < 0.6 && P.charge >= 0.6) { SFX.ding(); burst(hp2.x, hp2.y, hp2.z, 12, [1, 0.88, 0.45], 2, 1.5, 0.4, 1, 0); }
       if (Math.random() < dt * 30) { const a = Math.random() * TAU; parts.emit(hp2.x + Math.cos(a) * 0.9, hp2.y + (Math.random() - 0.3) * 0.6, hp2.z + Math.sin(a) * 0.9, -Math.cos(a) * 2.6, 0, -Math.sin(a) * 2.6, 0.32, P.charge >= 0.6 ? [1, 0.9, 0.5] : [0.85, 0.9, 1], 1, 0); }
     } else { if (P.charge >= 0.6 && state.st >= 8) startSpin(); P.charge = -1; }
@@ -2039,9 +2039,9 @@ function update(dt) {
     K.torso.position.y = 0.05 + Math.sin(time * 2.2) * 0.007;
     P.lookT -= dt; if (P.lookT < 0) { P.lookT = 1.5 + Math.random() * 3; P.lookTo = (sp < 0.3 && P.atk < 0) ? (Math.random() - 0.5) * 1.3 : 0; }
     // arms & attacks
-    const [aL, aR] = K.arms; const ph = P.ph; const aSw = mounted ? 0.1 : (0.45 + 0.45 * runK) * aC;
-    let lx = Math.sin(ph) * aSw - (mounted ? 0.7 : 0), lz = -0.12, lex = -(0.2 + 0.25 * aC + 1.0 * runK) - Math.max(0, Math.sin(ph)) * 0.35 * aC - (mounted ? 0.6 : 0);
-    let rx = -Math.sin(ph) * aSw * 0.7 - (mounted ? 0.5 : 0), rz = 0.12, ex = -(0.25 + 0.25 * aC + 1.0 * runK) - Math.max(0, -Math.sin(ph)) * 0.3 * aC, ty = 0, tx = 0, spinAng = 0;
+    const aR = K.arms[0], aL = K.arms[1]; const ph = P.ph; const aSw = mounted ? 0.1 : (0.45 + 0.45 * runK) * aC;
+    let lx = -Math.sin(ph) * aSw - (mounted ? 0.7 : 0), lz = -0.12, lex = -(0.2 + 0.25 * aC + 1.0 * runK) - Math.max(0, Math.sin(ph)) * 0.35 * aC - (mounted ? 0.6 : 0);
+    let rx = Math.sin(ph) * aSw * 0.7 - (mounted ? 0.5 : 0), rz = 0.12, ex = -(0.25 + 0.25 * aC + 1.0 * runK) - Math.max(0, -Math.sin(ph)) * 0.3 * aC, ty = 0, tx = 0, spinAng = 0;
     let hold = Math.PI / 2, holdZ = 0, dip = 0;
     if (!mounted && aC < 0.05) { const br = Math.sin(time * 2.2) * 0.03; lx += br; rx -= br; }
     const tool = SLOTS[state.slot]; let holding = !(P.swim && !mounted) && ['sword', 'axe', 'pick', 'torch'].includes(tool) ? tool : null;
@@ -2082,9 +2082,9 @@ function update(dt) {
     }
     if (P.atk >= 0 && P.atkTool === 'place') { rx = -1.2; ex = -0.2; }
     if (mounted && HS.charge > 0 && swordSel && P.atk < 0) { rx = -1.5; rz = 0.15; ex = 0; hold = Math.PI; }
-    aL.sh.rotation.set(lx, 0, lz); aL.el.rotation.x = lex;
-    aR.sh.rotation.set(rx, 0, rz); aR.el.rotation.x = ex;
-    K.hold.rotation.set(hold, 0, holdZ);
+    aL.sh.rotation.set(lx, 0, -lz); aL.el.rotation.x = lex;
+    aR.sh.rotation.set(rx, 0, -rz); aR.el.rotation.x = ex;
+    K.hold.rotation.set(hold, 0, -holdZ);
     if (P.stuck > 0) { ty += Math.sin(time * 35) * 0.07; tx -= 0.12; }
     if (P.recoil > 0) { const r = P.recoil / 0.22; rx -= 1.0 * r; lx -= 1.0 * r; tx -= 0.25 * r; P.recoil -= dt; }
     const fl = Math.max(0, P.flinch / 0.3);
@@ -2178,7 +2178,7 @@ function update(dt) {
     if (s.life <= 0) { s.fl.visible = s.fc.visible = false; burst(s.p.x, s.p.y - 0.2, s.p.z, 14, [0.5, 0.5, 0.5], 0.6, 1.4, 1.6, 2, 0.4); SFX.fizz(s.p); lights.splice(i, 1); } }
   const sorted = lights.slice().sort((a, b) => a.p.distanceToSquared(P.pos) - b.p.distanceToSquared(P.pos));
   PL.forEach((l, i) => { const s = sorted[i]; if (!s) { l.intensity = 0; return; } const fl = 0.85 + Math.sin(time * 13 + s.f) * 0.08 + Math.sin(time * 31 + s.f * 2) * 0.06; l.position.copy(s.p); l.intensity = (s.kind === 'fire' ? 6.5 : 4) * fl * nightBoost * (s.dim ?? 1); l.distance = s.kind === 'fire' ? 11 : 8; });
-  { const s0 = sorted[0]; if (QS.pt && s0 && U.uDay.value < 0.7 && s0.p.distanceTo(P.pos) < 22) { PL[0].position.x += Math.sin(time * 5.3) * 0.015; PL[0].position.z += Math.sin(time * 4.1 + 1.7) * 0.015; PL[0].shadow.needsUpdate = true; } }
+  { const s0 = sorted[0]; if (QS.pt && s0 && s0.p.distanceTo(camFocus) < 24) { PL[0].position.x += Math.sin(time * 5.3) * 0.015; PL[0].position.z += Math.sin(time * 4.1 + 1.7) * 0.015; PL[0].shadow.needsUpdate = true; } }
   for (const s of lights) { const f = 1 + Math.sin(time * 18 + s.f) * 0.12; s.fl.scale.y = (s.kind === 'fire' ? 0.65 : 0.36) * f * (0.2 + 0.8 * (s.dim ?? 1)); s.fc.scale.y = (s.kind === 'fire' ? 0.38 : 0.2) * (2 - f); if (Math.random() < dt * (s.kind === 'fire' ? 10 : 3) && s.p.distanceTo(P.pos) < 30) parts.emit(s.p.x + (Math.random() - 0.5) * 0.3, s.p.y - 0.1, s.p.z + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4 + WIND.x * gust, 1.2 + Math.random(), (Math.random() - 0.5) * 0.4 + WIND.z * gust, 1.3, Math.random() < 0.5 ? [1, 0.6, 0.2] : [1, 0.85, 0.4], 1, 0.3); }
   const hp = new V3(); knight.tools.torch.userData.flame.getWorldPosition(hp);
   handLight.position.copy(hp); handLight.intensity = held ? 6 * nightBoost * (0.9 + Math.sin(time * 17) * 0.1) : 0;
