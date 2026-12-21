@@ -1407,6 +1407,17 @@ function gain(k, n, at) { state.inv[k] += n; flyIcon(k, at); floatText(at, `+${n
 
 // ================= ACTIONS =================
 const fwd = f => new V3(Math.sin(f), 0, Math.cos(f));
+// the horse's body as a capsule from chest to rump: the knight is pushed out of it instead of walking through
+function horseBlock(p, r) {
+  if (state.mounted || P.mountAnim) return;
+  const f = fwd(HS.face), ax = HS.pos.x - f.x * 0.85, az = HS.pos.z - f.z * 0.85, bx = HS.pos.x + f.x * 1.0, bz = HS.pos.z + f.z * 1.0;
+  const dx = bx - ax, dz = bz - az, t = clamp(((p.x - ax) * dx + (p.z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+  const cx = ax + dx * t, cz = az + dz * t, ox = p.x - cx, oz = p.z - cz, d = Math.hypot(ox, oz), R = 0.42 + r;
+  if (d >= R) return;
+  const nx = d > 1e-4 ? ox / d : Math.cos(HS.face), nz = d > 1e-4 ? oz / d : -Math.sin(HS.face);
+  p.x = cx + nx * R; p.z = cz + nz * R;
+  const vn = P.vel.x * nx + P.vel.z * nz; if (vn < 0) { P.vel.x -= vn * nx; P.vel.z -= vn * nz; }   // slide along the flank
+}
 function toggleMount() {
   if (P.dead || P.mountAnim || P.roll > 0) return;
   if (state.mounted) {
@@ -2033,7 +2044,7 @@ function update(dt) {
     else if (P.lunge <= 0) { const ac = (P.swim ? 4 : 14) * dt; P.vel.x += (tv.x - P.vel.x) * Math.min(1, ac); P.vel.z += (tv.z - P.vel.z) * Math.min(1, ac); }
     const np = P.pos.clone().addScaledVector(P.vel, dt);
     P.pos.copy(np);
-    collide(P.pos, 0.35); P.pos.y = P.swim ? 0 : getH(P.pos.x, P.pos.z);
+    collide(P.pos, 0.35); horseBlock(P.pos, 0.35); P.pos.y = P.swim ? 0 : getH(P.pos.x, P.pos.z);
     if (P.block && P.lock) P.face = angLerp(P.face, Math.atan2(P.lock.pos.x - P.pos.x, P.lock.pos.z - P.pos.z), Math.min(1, 10 * dt));
     else if (want.lengthSq() > 0.01 && P.atk < 0 && P.roll <= 0 && !(P.side > 0) && !(P.down > 0)) P.face = angLerp(P.face, Math.atan2(want.x, want.z), Math.min(1, 14 * dt));
     if (HS.spookCd > 0) HS.spookCd -= dt;
