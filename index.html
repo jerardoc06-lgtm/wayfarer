@@ -86,6 +86,7 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 .rc.sel{outline:2px solid var(--gold);outline-offset:-2px}
 #craft>button{margin-top:10px;width:100%;background:#3a2e22;color:var(--ink)}
 </style>
+<div id="dlg" class="pn"><div id="dlgN"></div><div id="dlgT"></div><div id="dlgC"></div></div>
 <div id="inv" class="pn"><div class="ih"><h2>Satchel</h2><button id="invX">Close</button></div><div id="invB"></div><div id="invD"></div></div>
 <div id="craft" class="pn"><h2>Camp crafting</h2><div id="rcs"></div><button id="craftX">Close</button></div>
 
@@ -209,6 +210,15 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #inv .it .gl{font-size:26px;line-height:1}
 #invD{margin-top:12px;min-height:74px;padding:10px;background:#0e141bcc;border:1px solid #5b4a36;font-size:14px;line-height:1.35}#invD b{color:var(--gold);font-size:16px}#invD button{margin-top:8px;min-height:40px;padding:4px 14px}
 #stat{cursor:pointer;pointer-events:auto}
+#dlg{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(78px + var(--safeB));width:min(560px,calc(100vw - 20px));max-height:min(52vh,420px);overflow-y:auto;padding:12px 14px 12px;display:none;z-index:31;box-sizing:border-box}
+#dlgN{display:inline-block;margin:-4px 0 6px;padding:2px 10px;background:#3a2e22;border:1px solid #b39763;color:var(--gold);font:700 15px "Pixelify Sans",monospace;letter-spacing:.5px}
+#dlgT{font:16px/1.4 Georgia,serif;color:#f9e8c5;overflow-wrap:anywhere;min-height:2.8em;cursor:pointer}
+#dlgT i{color:var(--dim)}
+#dlgC{display:grid;gap:6px;margin-top:10px}
+#dlgC button{text-align:left;font:600 14px/1.25 "Pixelify Sans",monospace;color:#f9e8c5;background:linear-gradient(#24313cec,#111923f5);border:2px solid #101219;box-shadow:inset 0 0 0 1px #b39763;min-height:42px;padding:6px 12px;white-space:normal;overflow-wrap:anywhere}
+#dlgC button:before{content:"▸ ";color:var(--gold)}#dlgC button.dis{opacity:.5}#dlgC button.q{color:#ffe08a}
+@media (max-width:520px){#dlgT{font-size:15px}#dlgC button{font-size:13px}}
+.vbub{position:absolute;transform:translate(-50%,-100%);background:#101923e6;border:1px solid #b39763;padding:3px 8px;font:13px/1.3 "Pixelify Sans",monospace;color:#f9e8c5;pointer-events:none;white-space:normal;text-align:center;width:max-content;max-width:min(230px,62vw);box-sizing:border-box;display:none}
 #inv .it.gpf{opacity:1}#invD{position:sticky;bottom:-14px;margin-bottom:-14px;background:#0e141b}#inv button:not(.it){font:600 14px "Pixelify Sans",monospace;color:#f9e8c5;background:linear-gradient(#24313cec,#111923f5);border:2px solid #101219;box-shadow:inset 0 0 0 1px #b39763;min-height:40px;padding:4px 14px}
 #hud>:not(.ft):not(.fly){zoom:var(--hudS,1)}
 .lefty #joy{left:auto;right:0}.lefty #btns{right:auto;left:14px;direction:rtl}
@@ -1300,11 +1310,11 @@ function makeChest(x, z, loot, relic, hidden = false) {
 }
 const QUEST = {
   defs: {
-    sails: { name: 'Mend the Sails', site: 2, text: q => q.st === 1 ? 'Leave 10 wood and 4 stone at the door of Sevenfold Mill.' : 'The mill turns again. A gift waits by the door.', target: () => [1, -40.6] },
-    toll: { name: 'Clear the Road', site: 1, text: q => q.st === 1 ? `Defeat scarabs along the old road (${Math.min(7, q.n || 0)}/7).` : q.st === 2 ? 'The road is clear. Return to the Toll of Seven.' : 'The keeper’s strongbox stands open.', target: () => [roadX(-21), -19] },
+    sails: { name: 'Mend the Sails', site: 2, npc: 'Hedda', text: q => q.st === 1 ? 'Leave 10 wood and 4 stone at the door of Sevenfold Mill.' : 'The mill turns again. A gift waits by the door.', target: () => [1, -40.6] },
+    toll: { name: 'Clear the Road', site: 1, npc: 'Old Bram', text: q => q.st === 1 ? `Defeat scarabs along the old road (${Math.min(7, q.n || 0)}/7).` : q.st === 2 ? 'The road is clear. Return to the Toll of Seven.' : 'The keeper’s strongbox stands open.', target: () => [roadX(-21), -19] },
   },
   get(k) { state.q = state.q || {}; return state.q[k] || (state.q[k] = { st: 0 }); },
-  onDiscover(i) { for (const [k, d] of Object.entries(this.defs)) if (d.site === i && this.get(k).st === 0) { this.get(k).st = 1; toast('New quest: ' + d.name); } },
+  onDiscover(i) { for (const [k, d] of Object.entries(this.defs)) if (d.site === i && this.get(k).st === 0 && !d.npc) { this.get(k).st = 1; toast('New quest: ' + d.name); } },
   onKill(e) { const q = this.get('toll'); if (q.st === 1 && e.type === 'scarab') { q.n = (q.n || 0) + 1; if (q.n >= 7) { q.st = 2; toast('Quest: return to the Toll of Seven'); } else toast(`Scarabs ${q.n}/7`); } },
   active() { for (const [k, d] of Object.entries(this.defs)) { const q = this.get(k); if (q.st === 1 || q.st === 2) return [k, d, q]; } return null; },
 };
@@ -1317,6 +1327,8 @@ function loot(c) {
   toast('Found ' + got.join(', ')); refreshUI(); if (!TEST) saveGame();
 }
 function nearInteract() {   // the closest thing the use button would act on
+  if (!P.sleeping && typeof VILLAGERS !== 'undefined') { const me = state.mounted ? HS.pos : P.pos; let bv = null, bd = state.mounted ? 3.2 : 2.4;
+    for (const v of VILLAGERS) { if (!v.root.visible) continue; const d = Math.hypot(v.pos.x - me.x, v.pos.z - me.z); if (d < bd) { bd = d; bv = v; } } if (bv) return { kind: 'talk', v: bv }; }
   if (state.mounted || P.sleeping) return null;
   for (const c of CHESTS) if (!c.open && c.g.visible && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 1.9) return c.relic === 'heart' && !state.bossDown ? { kind: 'sealed', c } : { kind: 'chest', c };
   const qs = QUEST.get('sails'); if (qs.st === 1 && Math.hypot(1 - P.pos.x, -40.6 - P.pos.z) < 2.6) return { kind: 'sails' };
@@ -1324,6 +1336,7 @@ function nearInteract() {   // the closest thing the use button would act on
   return null;
 }
 function doInteract(it) {
+  if (it.kind === 'talk') { openTalk(it.v); return; }
   if (it.kind !== 'sealed') rumble(120, 0.4, 0.5);
   if (it.kind === 'sealed') { toast('Sealed by the tide — defeat the Drowned Warden'); return; }
   if (it.kind === 'chest') loot(it.c);
@@ -1333,7 +1346,7 @@ function doInteract(it) {
 }
 function syncTreasure() {   // after loading a save
   for (const k of Object.keys(state.camp || {})) buildCamp(k, false);
-  for (const [k, d] of Object.entries(QUEST.defs)) if (QUEST.get(k).st === 0 && (state.greenLog & (1 << d.site))) QUEST.get(k).st = 1;   // older saves that already found the site
+  for (const [k, d] of Object.entries(QUEST.defs)) if (QUEST.get(k).st === 0 && !d.npc && (state.greenLog & (1 << d.site))) QUEST.get(k).st = 1;   // older saves that already found the site
   for (const c of CHESTS) { c.open = !!((state.chests || 0) & (1 << c.id)); if (c.open) { c.lid.rotation.x = -1.9; c.t = 1; }
     if (c.hidden) c.g.visible = c.open || (c.relic === 'charm' ? QUEST.get('sails').st >= 3 : QUEST.get('toll').st >= 3); }
 }
@@ -2163,6 +2176,7 @@ function pollPad() {
   const any = gp.buttons.some((x, i) => b(i)) || Math.abs(gp.axes[0] || 0) > 0.5 || Math.abs(gp.axes[1] || 0) > 0.5;
   if (any && !document.body.classList.contains('pad')) document.body.classList.add('pad');
   if (!started) { if (any) SFX.init(); navPad(gp, b, e); if (e(9)) startGame(); GP.prev = gp.buttons.map((x, i) => b(i)); return; }
+  if (TALK.v) { padMv.set(0, 0); if (e(0) && talkSkip()) {} else navPad(gp, b, e); if (e(1)) closeTalk(); GP.prev = gp.buttons.map((x, i) => b(i)); return; }
   if (invOpen) { padMv.set(0, 0); navPad(gp, b, e); if (e(1) || e(9)) closeInv(); GP.prev = gp.buttons.map((x, i) => b(i)); return; }
   if (photo) { padMv.set(dz(gp.axes[0] || 0), dz(gp.axes[1] || 0)); if (e(1) || e(9)) exitPhoto(); GP.prev = gp.buttons.map((x, i) => b(i)); return; }
   if (paused) { padMv.set(0, 0); if (editLayout) { if (e(0) || e(1)) $('editDone').click(); } else { navPad(gp, b, e); if (e(1) || e(9)) closeMenu(); if (e(5)) { nextTab(1); navShow(null); } if (e(4)) { nextTab(-1); navShow(null); } } GP.prev = gp.buttons.map((x, i) => b(i)); return; }
@@ -3010,12 +3024,97 @@ const VILLAGERS = (() => {
     { name: 'Pip', small: true, look: ['#c9a032', '#5a4a36', '#6a3d20', null], spots: [[roadX(-24) + 2.5, -24.5], [roadX(-27) - 2.2, -27], [roadX(-21) + 1.2, -15.5]], shelter: [roadX(-21) + 3.1, -21.4], home: [0.4, -40.6],
       lines: { hi: ['Are you a real knight?', 'Can I pet your horse?', 'I saw a wraith once! Probably.'], rain: ['Puddles!'], night: ['Mum says I have to go in.'] } },
   ];
+  const markM = new THREE.MeshBasicMaterial({ color: 0xffd24a });
   return defs.map((d, i) => { const look = d.look, B = buildPerson(look[0], look[1], look[2], look[3], d.small); const p0 = d.spots[0];
-    const bub = document.createElement('div'); bub.className = 'ft'; bub.style.cssText = 'position:absolute;transform:translate(-50%,-100%);background:#101923e6;border:1px solid #b39763;padding:3px 8px;font-size:13px;white-space:nowrap;color:#f9e8c5;display:none;pointer-events:none;animation:none';
+    const mark = new THREE.Group(); M(BOX, markM, mark, [0, 0.16, 0], [0.09, 0.26, 0.09]); M(BOX, markM, mark, [0, -0.06, 0], [0.09, 0.09, 0.09]); mark.position.y = d.small ? 1.75 : 2.3; mark.visible = false; mark.traverse(o => { if (o.isMesh) o.castShadow = false; }); B.root.add(mark); B.mark = mark;
+    const bub = document.createElement('div'); bub.className = 'ft vbub'; bub.style.animation = 'none';
     $('hud').appendChild(bub);
     return { ...d, ...B, pos: new V3(p0[0], getH(p0[0], p0[1]), p0[1]), face: i, mode: 'idle', t: 1 + i, tgt: null, ph: 0, wave: 0, talkCd: 0, bub, sayT: 0, greeted: -1, spot: 0 }; });
 })();
-function vSay(v, text) { v.bub.textContent = (v.small ? '' : v.name + ': ') + text; v.sayT = 3.6; v.bub.style.display = 'block'; }
+// ================= DIALOGUE =================
+const TALK = { v: null, node: null, full: '', shown: 0, typing: false };
+const TRADES = [
+  { give: { gel: 2 }, get: { salve: 1 }, t: '2 gel for a salve' },
+  { give: { wood: 4 }, get: { torch: 2 }, t: '4 wood for 2 torches' },
+  { give: { stone: 6 }, get: { campfire: 1 }, t: '6 stone for a campfire kit' },
+  { give: { chitin: 2 }, get: { wood: 6 }, t: '2 chitin for 6 wood' },
+];
+const RUMOURS = [
+  [3, 'Out past the west beach there’s an island with a drowned chapel. Bells ring there at low tide, and something big walks the nave.'],
+  [4, 'East of here is a pond so still you can see the stars in it at noon. Folk call it Stillwater. They don’t swim there after dark.'],
+  [5, 'In the far desert there’s a row of columns with sundials, all wrong by the same hour. Gave me the shivers.'],
+  [6, 'There’s a watchtower at the very edge of the waste. The beacon’s full of sand. Somebody left something up there, I’d bet.'],
+  [7, 'Gulls everywhere along the west shore. There’s a point where the wrecks wash up — Gull’s Reach, the fishers call it.'],
+  [8, 'Deep in the dunes there’s a field of old bones. Huge ones. I didn’t stay to count them.'],
+];
+const has = need => Object.entries(need).every(([k, n]) => (state.inv[k] || 0) >= n);
+const fmtNeed = need => Object.entries(need).map(([k, n]) => `${n} ${k}`).join(', ');
+function talkTree(v) {
+  const qs = QUEST.get('sails'), qt = QUEST.get('toll'), night = U.uDay.value < 0.3, rain = WX.rainL > 0.5;
+  const bye = { t: 'Farewell.', act: closeTalk };
+  if (v.name === 'Hedda') return {
+    start: () => ({ say: qs.st === 0 ? 'Morning, knight. You look like someone who knows which end of an axe is which. Sevenfold’s sails are torn to ribbons, and the wheel won’t turn without them.' : qs.st === 1 ? 'Back already? The sails won’t mend themselves. Did you bring the wood and stone?' : 'Listen to her turn! First flour in a season. Greenhollow eats because of you.',
+      opts: [qs.st === 0 && { t: 'I can help. What do you need?', go: 'offer', q: 1 },
+        qs.st === 1 && has({ wood: 10, stone: 4 }) && { t: 'Here: ten wood and four stone.', go: 'give', q: 1 },
+        qs.st === 1 && !has({ wood: 10, stone: 4 }) && { t: 'Remind me what you needed?', go: 'remind' },
+        { t: 'Tell me about the mill.', go: 'mill' }, { t: 'Anything strange around here?', go: 'strange' }, bye] }),
+    offer: () => ({ say: 'Ten good lengths of wood for the spars, and four stones to weight the canvas. Leave them with me and I’ll have her spinning by nightfall. There’s something in it for you, too.', opts: [{ t: 'Consider it done.', act: () => { qs.st = 1; toast('New quest: Mend the Sails'); SFX.ding(); talkGo('accepted'); }, q: 1 }, { t: 'Maybe later.', go: 'start' }] }),
+    accepted: () => ({ say: 'Bless you. Trees are thick to the east of the road, and the rocks by the pond split easy.', opts: [bye] }),
+    remind: () => ({ say: `Ten wood and four stone. You’ve got ${state.inv.wood} wood and ${state.inv.stone} stone on you.`, opts: [{ t: 'I’ll be back.', go: 'start' }, bye] }),
+    give: () => { doInteract({ kind: 'sails' }); return { say: 'Look at that! Hear the canvas catch? Here — this was my mother’s. It always brought her luck at the millstone. There’s a box by the door with your name on it.', opts: [bye] }; },
+    mill: () => ({ say: 'Six sacks to the king, one to the hungry — that was the old tally. No king now. So it’s seven to the hungry, and I sleep fine.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
+    strange: () => ({ say: night ? 'Wraiths. Pale things that drift in after dark. They can’t abide a flame — hold a torch and they’ll keep their distance.' : 'Skeleton archers on the plain, these days. They wait till you can see them, the cowards, then loose. Raise your guard when you see the bow drawn.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
+  };
+  if (v.name === 'Old Bram') return {
+    start: () => ({ say: qt.st === 0 ? 'Seven crowns, this road cost. Now it costs blood — the scarabs have taken it. Nobody passes without a fight.' : qt.st === 1 ? `How goes the hunt? That’s ${Math.min(7, qt.n || 0)} of seven by my count.` : qt.st === 2 ? 'You’ve the look of someone who’s been busy. Is it done?' : 'Road’s quiet. Carts are moving again. I owe you more than a strongbox.',
+      opts: [qt.st === 0 && { t: 'I’ll clear the road.', go: 'offer', q: 1 }, qt.st === 2 && { t: 'Seven scarabs. The road is clear.', go: 'report', q: 1 },
+        { t: 'Why was there a toll?', go: 'toll' }, { t: 'Any advice for a fighter?', go: 'tips' }, bye] }),
+    offer: () => ({ say: 'Kill seven of the beasts along the road, then come tell me. The keeper’s strongbox is still sealed in the gatehouse. It’s yours if you do this.', opts: [{ t: 'Seven it is.', act: () => { qt.st = 1; qt.n = qt.n || 0; toast('New quest: Clear the Road'); SFX.ding(); talkGo('accepted'); }, q: 1 }, { t: 'Not today.', go: 'start' }] }),
+    accepted: () => ({ say: 'They nest in the sand to the south. Watch for the ones that circle — they’re waiting for you to turn your back.', opts: [bye] }),
+    report: () => { doInteract({ kind: 'toll' }); return { say: 'Then the old chain can rest. The strongbox in the gatehouse is open to you — take the Seal. It kept the last keeper safe, mostly.', opts: [bye] }; },
+    toll: () => ({ say: 'Seven crowns from seven families built it. On the night of the Sundering the keeper broke the chain and let everyone through for free. They hanged him for it. I was his apprentice.', opts: [{ t: 'I’m sorry.', go: 'sorry' }, { t: 'Back to other things.', go: 'start' }] }),
+    sorry: () => ({ say: 'Don’t be. He opened the gate. That’s the whole job, when it matters.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
+    tips: () => ({ say: ['Raise your shield just as the blow lands and you’ll turn it back on them. A parry, the old knights called it.', 'Don’t trade blows with the mossbacks. Wait for the slam, roll out, then strike.', 'Rest by a fire at night. Wounds close and the dark passes quicker than you’d think.'][Math.floor(Math.random() * 3)], opts: [{ t: 'Another?', go: 'tips' }, { t: 'Back to other things.', go: 'start' }, bye] }),
+  };
+  if (v.name === 'Wren') return {
+    start: () => ({ say: rain ? 'Soaked again. Still, wet roads are quiet roads. Need anything? I carry a bit of everything.' : 'Ho, knight. I trade along the old road. Need supplies, or just news?', opts: [{ t: 'What are you trading?', go: 'trade' }, { t: 'Heard any rumours?', go: 'rumour' }, bye] }),
+    trade: () => ({ say: 'Fair prices, no haggling. What’ll it be?', opts: [...TRADES.map(tr => ({ t: tr.t, dis: !has(tr.give), act: () => { if (!has(tr.give)) { talkSay(`You’ll need ${fmtNeed(tr.give)} for that.`, 'trade'); return; } for (const [k, n] of Object.entries(tr.give)) state.inv[k] -= n; for (const [k, n] of Object.entries(tr.get)) state.inv[k] = (state.inv[k] || 0) + n; refreshUI(); SFX.ding(); talkSay(`Done. ${fmtNeed(tr.get)} for you. Pleasure.`, 'trade'); } })), { t: 'That’s all.', go: 'start' }] }),
+    rumour: () => { const left = RUMOURS.filter(([i]) => !(state.greenLog & (1 << i))); const r = left.length ? left[Math.floor(Math.random() * left.length)][1] : 'Rumours? You’ve been everywhere I’ve heard of. Maybe I should be asking you.';
+      return { say: r, opts: [{ t: 'Anything else?', go: 'rumour' }, { t: 'Back to other things.', go: 'start' }, bye] }; },
+  };
+  return {   // Pip
+    start: () => ({ say: night ? 'I’m not supposed to be out. Don’t tell Mum.' : 'Are you a real knight? With a real sword? Have you ever fought a dragon?', opts: [{ t: 'Want to see my horse?', go: 'horse' }, { t: 'No dragons. Just slimes, mostly.', go: 'slimes' }, { t: 'Know any secrets?', go: 'secret' }, bye] }),
+    horse: () => { const close = HS.pos.distanceTo(v.pos) < 9; if (close && !state.pipGift) { state.pipGift = 1; state.inv.salve = (state.inv.salve || 0) + 1; refreshUI(); SFX.ding();
+        return { say: 'WOW. He’s so big! Can I— he sniffed me! Here, you can have this. Mum makes them. It’s for scrapes but it works on knights too, probably.', opts: [{ t: 'Thank you, Pip.', go: 'start' }, bye] }; }
+      return { say: close ? 'He’s the best horse. I’m going to have one just like him. A black one. With a cape.' : 'Where is he? You have to whistle! Like this — ffff. Hmm. That didn’t work.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }; },
+    slimes: () => ({ say: 'Slimes are gross. Bram says if you poke one it goes wobbly. I poked one. It went wobbly. Then it bit me.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
+    secret: () => ({ say: (state.relics || {}).heart ? 'You already beat the big sea knight! You know ALL the secrets.' : 'There’s a giant rusty knight under the chapel on the island. He’s guarding treasure. Bram says I made it up. I didn’t.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
+  };
+}
+function openTalk(v) {
+  if (TALK.v) return; TALK.v = v; TALK.tree = talkTree(v); document.dispatchEvent(new Event('wayfarer-release')); paused = true; document.body.classList.add('paused', 'talking');
+  $('dlg').style.display = 'block'; $('dlgN').textContent = v.name; v.bub.style.display = 'none'; v.sayT = 0; SFX.click(); talkGo('start');
+}
+function talkGo(id) { const n = TALK.tree[id](); talkShow(n.say, n.opts); }
+function talkSay(text, back) { talkShow(text, [{ t: 'Back', go: back }]); }
+function talkShow(text, opts) {
+  TALK.full = text; TALK.shown = 0; TALK.typing = true; TALK.opts = opts.filter(Boolean); $('dlgT').textContent = ''; $('dlgC').innerHTML = ''; navShow(null); talkType();
+}
+function talkType() {
+  if (!TALK.v) return; if (TALK.shown < TALK.full.length && TALK.typing) { TALK.shown = Math.min(TALK.full.length, TALK.shown + 2); $('dlgT').textContent = TALK.full.slice(0, TALK.shown); setTimeout(talkType, 18); return; }
+  TALK.typing = false; $('dlgT').textContent = TALK.full;
+  $('dlgC').innerHTML = TALK.opts.map((o, i) => `<button data-i="${i}" class="${o.dis ? 'dis' : ''}${o.q ? ' q' : ''}">${o.t}</button>`).join('');
+  $('dlgC').querySelectorAll('button').forEach(b => b.onclick = () => { const o = TALK.opts[+b.dataset.i]; SFX.click(); if (o.act) o.act(); else if (o.go) talkGo(o.go); });
+  $('dlg').scrollTop = 0;
+}
+function talkSkip() { if (TALK.typing) { TALK.typing = false; TALK.shown = TALK.full.length; talkType(); return true; } return false; }
+function closeTalk() { if (!TALK.v) return; const v = TALK.v; TALK.v = null; $('dlg').style.display = 'none'; paused = false; document.body.classList.remove('paused', 'talking'); last = performance.now(); navShow(null); v.talkCd = 20; refreshUI(); if (!TEST) saveGame(); }
+$('dlgT').addEventListener('click', talkSkip);
+addEventListener('keydown', e => { if (!TALK.v) return; e.stopImmediatePropagation(); e.preventDefault();
+  if (e.code === 'Escape') { closeTalk(); return; } if (talkSkip()) return;
+  const bs = [...$('dlgC').querySelectorAll('button')]; const d = /^Digit[1-9]$/.test(e.code) ? +e.code[5] - 1 : -1; if (d >= 0 && bs[d]) { bs[d].click(); return; }
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') navMove(0, 1); if (e.code === 'ArrowUp' || e.code === 'KeyW') navMove(0, -1); if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyE') { if (NAV.el) navActivate(); else navMove(0, 1); } }, true);
+function vSay(v, text) { if (TALK.v) return; v.bub.textContent = (v.small ? '' : v.name + ': ') + text; v.sayT = 3.6; v.bub.style.display = 'block'; }
 function updateVillagers(dt) {
   const night = U.uDay.value < 0.3, rain = WX.rainL > 0.5, me = state.mounted ? HS.pos : P.pos, fast = state.mounted ? HS.speed > 7 : Math.hypot(P.vel.x, P.vel.z) > 5;
   const r = canvas.getBoundingClientRect();
@@ -3029,12 +3128,17 @@ function updateVillagers(dt) {
     const hidden = (night || threat) && v.tgt === v.home && Math.hypot(v.pos.x - v.home[0], v.pos.z - v.home[1]) < 0.6 && v.name !== 'Wren';
     v.root.visible = !hidden || d < 3;
     // greet / react to the knight
+    { const qk = v.name === 'Hedda' ? 'sails' : v.name === 'Old Bram' ? 'toll' : null, q = qk && QUEST.get(qk);
+      const can = q && (q.st === 0 || (qk === 'sails' && q.st === 1 && state.inv.wood >= 10 && state.inv.stone >= 4) || (qk === 'toll' && q.st === 2));
+      v.mark.visible = !!can && !TALK.v; if (can) { v.mark.position.y = (v.small ? 1.75 : 2.3) + Math.sin(time * 3) * 0.08; v.mark.rotation.y = time * 2; } }
+    if (TALK.v === v) { v.mode = 'idle'; v.t = 4; v.face = angLerp(v.face, Math.atan2(me.x - v.pos.x, me.z - v.pos.z), 6 * dt); }
     const near = d < 4 && !P.dead && v.root.visible;
     if (near && fast && v.talkCd < 0 && d < 3) { v.talkCd = 6; vSay(v, v.small ? 'Whoa! So fast!' : 'Whoa — easy there!'); v.jump = 0.4; }
     else if (near && v.talkCd < 0) { v.talkCd = 18;
       const L = v.lines, qs = v.name === 'Hedda' ? QUEST.get('sails').st : v.name === 'Old Bram' ? QUEST.get('toll').st : 0;
       const pool = rain && L.rain ? L.rain : night && L.night ? L.night : qs === 1 && L.quest ? L.quest : qs >= 2 && L.done ? L.done : L.hi;
-      vSay(v, pool[Math.floor(Math.random() * pool.length)]); if (v.greeted !== state.day) { v.greeted = state.day; v.wave = 1.4; } }
+      const callout = v.mark.visible ? { 'Hedda': 'Knight! A word, if you have a moment?', 'Old Bram': 'You there, in the armour. Come here a moment.' }[v.name] : null;
+      vSay(v, callout || pool[Math.floor(Math.random() * pool.length)]); if (v.greeted !== state.day) { v.greeted = state.day; v.wave = 1.4; } }
     // move
     let moving = false;
     if (v.mode === 'walk' && v.tgt) { const dx = v.tgt[0] - v.pos.x, dz = v.tgt[1] - v.pos.z, L = Math.hypot(dx, dz);
@@ -3054,7 +3158,8 @@ function updateVillagers(dt) {
     v.root.position.copy(v.pos); v.root.rotation.y = v.face;
     // speech bubble
     if (v.sayT > 0) { v.sayT -= dt; const p = v.pos.clone().setY(v.pos.y + (v.small ? 1.7 : 2.25)).project(cam);
-      v.bub.style.left = (r.left + (p.x * 0.5 + 0.5) * r.width) + 'px'; v.bub.style.top = (r.top + (-p.y * 0.5 + 0.5) * r.height) + 'px'; v.bub.style.opacity = Math.min(1, v.sayT * 2);
+      const bw = v.bub.offsetWidth, bh = v.bub.offsetHeight, W = innerWidth; v.bub.style.left = clamp(r.left + (p.x * 0.5 + 0.5) * r.width, bw / 2 + 6, W - bw / 2 - 6) + 'px'; v.bub.style.top = Math.max(bh + 60, r.top + (-p.y * 0.5 + 0.5) * r.height) + 'px'; v.bub.style.opacity = Math.min(1, v.sayT * 2);
+      if (TALK.v) v.bub.style.display = 'none';
       if (v.sayT <= 0 || paused) v.bub.style.display = 'none'; }
   }
 }
@@ -3850,7 +3955,7 @@ function update(dt) {
   const ptxt = itxt ? itxt : state.mounted || P.sleeping ? '' : nearH ? (isTouch ? 'Tap Ride to mount' : 'E · Mount horse') : canRest ? (isNight() ? (isTouch ? 'Tap Rest to sleep until morning' : 'E · Rest until morning') : 'Warming by the fire') : '';
   if (expT>=.45) $('hud').classList.toggle('exploring', state.hp>=95 && P.atk<0 && !P.block && !enemies.some(e=>!e.dead && e.pos.distanceToSquared(P.pos)<81));
   pr.style.display = ptxt ? 'block' : 'none'; if (pr.textContent !== ptxt) pr.textContent = ptxt;
-  $('mnt').textContent = it ? (it.kind === 'chest' || it.kind === 'sealed' ? 'Open' : it.kind === 'sails' ? 'Give' : 'Report') : state.mounted ? 'Off' : canRest ? 'Rest' : 'Ride';
+  $('mnt').textContent = it ? (it.kind === 'talk' ? 'Talk' : it.kind === 'chest' || it.kind === 'sealed' ? 'Open' : it.kind === 'sails' ? 'Give' : 'Report') : state.mounted ? 'Off' : canRest ? 'Rest' : 'Ride';
 }
 
 // ================= SETTINGS / MENU / MAP / PHOTO =================
@@ -4074,7 +4179,7 @@ addEventListener('keydown', e => { if (!started) return; if (e.code === 'KeyI' |
 
 // ================= CONTROLLER MENU NAVIGATION =================
 const NAV = { el: null, t: 0, dir: '' };
-function navRoot() { if (!started) return $('intro'); if (editLayout) return $('editBar'); if (invOpen) return $('inv'); if (paused) return $('menu'); return null; }
+function navRoot() { if (!started) return $('intro'); if (TALK.v) return TALK.typing ? null : $('dlgC'); if (editLayout) return $('editBar'); if (invOpen) return $('inv'); if (paused) return $('menu'); return null; }
 function navItems(root) { return [...root.querySelectorAll('button, input[type=range], input[type=checkbox]')].filter(el => !el.disabled && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && (el.type !== 'checkbox' || el.closest('label'))); }
 function navBox(el) { return (el.type === 'checkbox' ? el.closest('label') : el).getBoundingClientRect(); }
 function navShow(el) { document.querySelectorAll('.gpf').forEach(x => x.classList.remove('gpf')); NAV.el = el; if (!el) return; const v = el.type === 'checkbox' ? el.closest('label') : el; v.classList.add('gpf'); v.scrollIntoView({ block: 'nearest' }); if (el.classList.contains('it')) { invSel = el.dataset.k; invDetail(); } }
@@ -4120,7 +4225,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); camFocus.y += 0.8; refreshUI(); applySettings(); reveal();
   $('load').textContent = 'Greenhollow · A knight, a horse, and the Old King’s Road.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { openInv, closeInv, navMove, navActivate, NAV, onScreen, settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { openTalk, closeTalk, TALK, talkSkip, QUEST, openInv, closeInv, navMove, navActivate, NAV, onScreen, settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
