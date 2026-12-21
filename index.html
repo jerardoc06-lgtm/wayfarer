@@ -131,8 +131,8 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
     <div style="font:13px Georgia;color:var(--gold)">Atmospheric Adventures · Rosentwig<br><span id="scoreTitle"></span></div>
     <label>Effects<input type="range" id="sSfx" min="0" max="100"></label>
     <h3>Graphics quality</h3><div class="seg" id="sQ"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div>
-    <label class="ck"><input type="checkbox" id="sCalm"> Reduce screen shake and flashes</label>
-    <div id="touchSet" style="display:grid;gap:10px"><h3>Touch controls</h3><label>Button size<input type="range" id="sBtn" min="70" max="140"></label><div class="seg"><button id="sEdit">Move buttons</button><button id="sReset">Reset layout</button></div></div>
+    <label class="ck"><input type="checkbox" id="sCalm"> Reduce screen shake and flashes</label><label class="ck"><input type="checkbox" id="sAim"> Aim assist</label><label>Interface size<input type="range" id="sHud" min="75" max="140" step="5"></label>
+    <div id="touchSet" style="display:grid;gap:10px"><h3>Touch controls</h3><label>Button size<input type="range" id="sBtn" min="70" max="140"></label><label class="ck"><input type="checkbox" id="sLeft"> Left-handed (stick right, buttons left)</label><label class="ck"><input type="checkbox" id="sHap"> Vibration</label><div class="seg"><button id="sEdit">Move buttons</button><button id="sReset">Reset layout</button></div></div>
   </section>
   <section id="t_map"><div id="greenJournal" style="font-size:14px;line-height:1.4"></div><canvas id="mapC" width="241" height="241"></canvas><div style="font-size:14px;color:var(--dim)">Gold: you · brown: horse · orange: fires and torches. The map fills in as you explore.</div></section>
   <section id="t_help">
@@ -198,6 +198,8 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #knob{position:fixed;pointer-events:none;border:2px solid #ffe5acaa;background:#16212e73;box-shadow:inset 0 0 0 5px #17202d75}
 #knob i{background:#ffe6aacc;border:2px solid #322a22}
 #joy{bottom:calc(67px + var(--safeB))}
+#hud>:not(.ft):not(.fly){zoom:var(--hudS,1)}
+.lefty #joy{left:auto;right:0}.lefty #btns{right:auto;left:14px;direction:rtl}
 @media(max-width:760px){.touch #bar div{width:40px;height:42px}.touch #bar img{width:28px;height:28px}}
 @media(max-height:350px){#btns{grid-template-rows:44px 60px 44px;gap:3px;bottom:calc(62px + var(--safeB))}#btns button{width:44px;height:44px;font-size:12px}#btns #act{width:60px;height:60px}}
 @media(max-width:520px){.touch #clock{max-width:48vw;font-size:12px}.touch #bar div{width:min(40px,12vw)}#compass{top:100px}#prompt{bottom:calc(275px + var(--safeB))}}
@@ -1310,6 +1312,7 @@ function nearInteract() {   // the closest thing the use button would act on
   return null;
 }
 function doInteract(it) {
+  if (it.kind !== 'sealed') rumble(120, 0.4, 0.5);
   if (it.kind === 'sealed') { toast('Sealed by the tide — defeat the Drowned Warden'); return; }
   if (it.kind === 'chest') loot(it.c);
   else if (it.kind === 'sails') { if (state.inv.wood < 10 || state.inv.stone < 4) { toast(`The miller asked for 10 wood and 4 stone (you have ${state.inv.wood} and ${state.inv.stone})`); return; }
@@ -2131,7 +2134,14 @@ $('intro').addEventListener('pointerdown', e => { e.preventDefault(); startGame(
 // ================= GAMEPAD =================
 const GP = { prev: [], sel: 0, was: false }; let padRunT = false;
 function activePad() { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps) if (p && p.connected) return p; return null; }
-function rumble(ms, s, w) { try { const gp = activePad(); gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: w }); } catch (e) {} }
+function rumble(ms, s, w) { try { const gp = activePad(); gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: w }); } catch (e) {} buzz(Math.round(ms * (0.15 + 0.35 * Math.max(s, w)))); }
+// phone haptics: Android vibrates; iPhone Safari gets a tick from a hidden switch control (iOS 18+)
+let buzzT = 0, iosTick = null;
+function buzz(ms) {
+  if (!isTouch || !(window.settings?.haptic ?? true) || activePad()) return; const now = performance.now(); if (now - buzzT < 70) return; buzzT = now;
+  try { if (navigator.vibrate) { navigator.vibrate(Math.max(8, Math.min(ms, 90))); return; } } catch (e) {}
+  try { if (!iosTick) { const l = document.createElement('label'); l.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none'; const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i); document.body.appendChild(l); iosTick = l; } iosTick.click(); } catch (e) {}
+}
 addEventListener('gamepadconnected', () => toast('Controller connected'));
 function pollPad() {
   const gp = activePad(); if (!gp) { if (GP.was) { padMv.set(0, 0); padRun = false; if (GP.act) { actHeld = false; GP.act = false; } } GP.was = false; return; }
@@ -2353,7 +2363,17 @@ function startAction() {
   else { P.combo = 0; P.kind = s; P.atkDur = s === 'pick' ? 0.66 : 0.6; }
   P.atk = 0.0001; P.atkTool = s; P.lastTool = s; P.atkHit = false; P.swished = false; P.lunged = false;
   const base = state.mounted ? HS.pos : P.pos; let best = null, bd = 4.5;
-  for (const e of enemies) { if (e.dying) continue; const d = e.pos.distanceTo(base); if (d < bd) { bd = d; best = e; } }
+  if (settings.aim) {   // gentle aim assist: favour what you're pushing toward, then what you're facing
+    const iv = inputVec(), want = iv.lengthSq() > 0.09 ? Math.atan2(iv.x, iv.y) : (state.mounted ? HS.face : P.face); let bs = 1e9;
+    for (const e of enemies) { if (e.dying || e.dead) continue; const dx = e.pos.x - base.x, dz = e.pos.z - base.z, d = Math.hypot(dx, dz); if (d > 6.5) continue;
+      const da = Math.abs(wrapA(Math.atan2(dx, dz) - want)); if (da > 1.75 && d > 3.6) continue; const sc = d + da * 2.2; if (sc < bs) { bs = sc; best = e; } }
+    if (!best && (s === 'axe' || s === 'pick') && !state.mounted) { const L = s === 'axe' ? trees : rocks; let bt = null, bsc = 1e9;
+      for (const t of L) { if (!t.alive) continue; const dx = t.x - P.pos.x, dz = t.z - P.pos.z, d = Math.hypot(dx, dz) - (s === 'pick' ? (t.s || 1) * 0.8 : 0.4); if (d > 2.4) continue;
+        const da = Math.abs(wrapA(Math.atan2(dx, dz) - want)); if (da > 1.1) continue; const sc = d + da * 1.5; if (sc < bsc) { bsc = sc; bt = t; } }
+      if (bt) { P.face = Math.atan2(bt.x - P.pos.x, bt.z - P.pos.z); return; } }
+    if (best && state.mounted && Math.hypot(best.pos.x - base.x, best.pos.z - base.z) < 6.5) HS.face = angLerp(HS.face, Math.atan2(best.pos.x - base.x, best.pos.z - base.z), 0.35);
+    if (best && !state.mounted && best.pos.distanceTo(base) > 2.6) P.vel.addScaledVector(new V3(best.pos.x - base.x, 0, best.pos.z - base.z).normalize(), 3.2);   // small step in toward a far target
+  } else for (const e of enemies) { if (e.dying) continue; const d = e.pos.distanceTo(base); if (d < bd) { bd = d; best = e; } }
   if (best && !state.mounted) P.face = Math.atan2(best.pos.x - P.pos.x, best.pos.z - P.pos.z);
 }
 function breakPlaced(o) {
@@ -2410,7 +2430,7 @@ function spawnFall(t, dir) {
   const S = SPECIES[t.sp] || SPECIES.oak0;
   const lm = S.cm === mats.trunk ? toon(new THREE.Color(0x6b4a30).multiply(c).getHex(), { kind: 'trunkW' }) : toon(c.getHex(), { kind: 'leaf', fColor: LEAF_F, wind: true });
   M(S.can, lm, inner); M(S.tr, S.trm || mats.trunk, inner);
-  falls.push({ g, axis: new V3(dir.z, 0, -dir.x).normalize(), ang: 0, av: 0.25, bounces: 0, settle: 0, lm, dir: dir.clone(), h: S.h * t.s, col: S.cm === mats.trunk ? [0.45, 0.33, 0.22] : [c.r, c.g, c.b] });
+  rumble(260, 0.7, 0.3); falls.push({ g, axis: new V3(dir.z, 0, -dir.x).normalize(), ang: 0, av: 0.25, bounces: 0, settle: 0, lm, dir: dir.clone(), h: S.h * t.s, col: S.cm === mats.trunk ? [0.45, 0.33, 0.22] : [c.r, c.g, c.b] });
   SFX.creak(new V3(t.x, t.y, t.z));
 }
 function updateFalls(dt) {
@@ -3806,7 +3826,8 @@ function update(dt) {
 
 // ================= SETTINGS / MENU / MAP / PHOTO =================
 const SET_KEY = 'wayfarer_settings_v1';
-const settings = Object.assign({ master: 80, music: 45, sfx: 90, quality: isTouch ? 'medium' : 'high', calm: false, btn: 100, layout: {} }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
+const settings = Object.assign({ master: 80, music: 45, sfx: 90, quality: isTouch ? 'medium' : 'high', calm: false, btn: 100, layout: {}, haptic: true, aim: true, lefty: false, hud: 100 }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
+window.settings = settings;
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} }
 const QUAL = { low: { grass: 6000, shadow: 1024, refl: false, ao: 0, rain: 350 }, medium: { grass: 12000, shadow: 1024, refl: true, ao: 1, rain: 500 }, high: { grass: GRASS_N, shadow: 2048, refl: true, ao: 1, rain: RAINN } };
 function applySettings() {
@@ -3814,13 +3835,16 @@ function applySettings() {
   grass.geometry.instanceCount = c.grass; QS.refl = c.refl; QS.rain = c.rain; post.uniforms.uAO.value = c.ao;
   if (sun.shadow.mapSize.x !== c.shadow) { sun.shadow.mapSize.set(c.shadow, c.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   SFX.setVol(settings.master / 100, settings.music / 100, settings.sfx / 100);
-  $('btns').style.transform = `scale(${settings.btn / 100})`; $('btns').style.transformOrigin = '100% 100%';
-  for (const b of $('btns').querySelectorAll('button')) { const o = settings.layout[b.id]; b.style.translate = o ? `${o[0]}px ${o[1]}px` : ''; }
+  document.body.classList.toggle('lefty', !!settings.lefty); document.documentElement.style.setProperty('--hudS', settings.hud / 100);
+  $('btns').style.transform = `scale(${settings.btn / 100})`; $('btns').style.transformOrigin = settings.lefty ? '0 100%' : '100% 100%';
+  for (const b of $('btns').querySelectorAll('button')) { const o = settings.layout[b.id]; b.style.translate = o ? `${settings.lefty ? -o[0] : o[0]}px ${o[1]}px` : ''; }
+  $('sHud').value = settings.hud; $('sHap').checked = settings.haptic; $('sAim').checked = settings.aim; $('sLeft').checked = settings.lefty;
   $('sMaster').value = settings.master; $('sMusic').value = settings.music; $('sSfx').value = settings.sfx; $('sCalm').checked = settings.calm; $('sBtn').value = settings.btn;
   $('sQ').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.quality));
 }
-for (const [id, k] of [['sMaster', 'master'], ['sMusic', 'music'], ['sSfx', 'sfx'], ['sBtn', 'btn']]) $(id).addEventListener('input', () => { settings[k] = +$(id).value; applySettings(); saveSettings(); });
+for (const [id, k] of [['sMaster', 'master'], ['sMusic', 'music'], ['sSfx', 'sfx'], ['sBtn', 'btn'], ['sHud', 'hud']]) $(id).addEventListener('input', () => { settings[k] = +$(id).value; applySettings(); saveSettings(); });
 $('sCalm').addEventListener('change', () => { settings.calm = $('sCalm').checked; saveSettings(); });
+for (const [id, k] of [['sHap', 'haptic'], ['sAim', 'aim'], ['sLeft', 'lefty']]) $(id).addEventListener('change', () => { settings[k] = $(id).checked; applySettings(); saveSettings(); if (k === 'haptic' && settings.haptic) buzz(40); });
 $('sQ').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { settings.quality = b.dataset.q; settings.autoQ = false; applySettings(); saveSettings(); }));
 if (!isTouch) $('touchSet').style.display = 'none';
 let paused = false, photo = false, editLayout = false, mapT = 0;
@@ -3850,7 +3874,7 @@ function photoStep(dt) { easeZoom(dt, 0); const v = inputVec(); camFocus.x += v.
 $('btns').addEventListener('pointerdown', e => {
   if (!editLayout) return; const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation();
   const o = settings.layout[b.id] || [0, 0], sx = e.clientX, sy = e.clientY, sc = settings.btn / 100;
-  const mvh = ev => { settings.layout[b.id] = [o[0] + (ev.clientX - sx) / sc, o[1] + (ev.clientY - sy) / sc]; applySettings(); };
+  const mvh = ev => { settings.layout[b.id] = [o[0] + (ev.clientX - sx) / sc * (settings.lefty ? -1 : 1), o[1] + (ev.clientY - sy) / sc]; applySettings(); };
   const up = () => { removeEventListener('pointermove', mvh); removeEventListener('pointerup', up); };
   addEventListener('pointermove', mvh); addEventListener('pointerup', up);
 }, true);
@@ -4001,7 +4025,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); camFocus.y += 0.8; refreshUI(); applySettings(); reveal();
   $('load').textContent = 'Greenhollow · A knight, a horse, and the Old King’s Road.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
