@@ -978,7 +978,7 @@ const handLight = new THREE.PointLight('#ffb35c', 0, 9, 1.2); scene.add(handLigh
 const PITCH = 0.93;
 const camDir = new V3(0, -Math.sin(PITCH), -Math.cos(PITCH)), camUp = new V3(0, Math.cos(PITCH), -Math.sin(PITCH)), camRight = new V3(1, 0, 0);
 const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 170), rcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 170);
-const ZOOMS = [0.024, 0.031, 0.042]; let zoomI = 1, zoomK = 1;
+const ZOOMS = [0.028, 0.036, 0.048]; let zoomI = 1, zoomK = 1;
 let tw = 0, th = 0, ps = 2, rtC, rtN, rtR;
 const off = new THREE.Vector2();
 const normMat = new THREE.MeshNormalMaterial();
