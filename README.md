@@ -88,6 +88,9 @@ Walk up to a villager and press Talk (E, X on a controller, or the Talk button o
 ### Phone settings
 - Vibration, aim assist, left-handed layout, interface size and button size (Menu → Settings).
 
+### Interface
+Hand-drawn pixel-art interface in weathered iron, dark leather, antique gold and parchment, all generated in code (no image files): knight's-shield HUD emblem that beats at low health, crimson health and sage stamina bars with a damage trail, leather-and-bronze hotbar, illustrated touch medallions, manuscript map and journal, framed dialogue portraits, the Drowned Warden's trident-crested boss bar, engraved discovery titles, a live pixel campfire and custom logo on the title screen, and a HUD that fades back while you explore calmly.
+
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
 - Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.
