@@ -593,7 +593,21 @@ const CYL = new THREE.CylinderGeometry(1, 1, 1, 8), FRU = new THREE.CylinderGeom
 const capC = {}; const CAP = (r, l) => capC[r + '_' + l] || (capC[r + '_' + l] = new THREE.CapsuleGeometry(r, l, 3, 8));
 function M(geo, mat, parent, p = [0, 0, 0], s = [1, 1, 1], r = [0, 0, 0]) {
   const m = new THREE.Mesh(geo, mat); m.position.fromArray(p); m.scale.fromArray(typeof s === 'number' ? [s, s, s] : s); m.rotation.set(r[0], r[1], r[2]);
-  m.castShadow = true; m.receiveShadow = true; m.layers.enable(2); parent.add(m); return m;
+  m.castShadow = true; m.receiveShadow = true; m.layers.enable(2); m.layers.enable(6); parent.add(m); return m;
+}
+// merge the static meshes hanging off each joint (same material) into one: far fewer draw calls per character
+function mergeStatic(root, keep = new Set()) {
+  const groups = []; root.traverse(o => groups.push(o));
+  for (const g of groups) {
+    const buckets = new Map();
+    for (const c of g.children) { if (!c.isMesh || c.isInstancedMesh || keep.has(c) || Array.isArray(c.material) || c.children.length) continue;
+      const k = c.material.uuid + '|' + c.castShadow + '|' + c.receiveShadow + '|' + c.layers.mask + '|' + c.visible; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(c); }
+    for (const list of buckets.values()) { if (list.length < 2) continue;
+      const geos = list.map(c => { c.updateMatrix(); const gg = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()); for (const a of Object.keys(gg.attributes)) if (a !== 'position' && a !== 'normal') gg.deleteAttribute(a); return gg.applyMatrix4(c.matrix); });
+      const mg = mergeGeometries(geos); if (!mg) continue;
+      const m = new THREE.Mesh(mg, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.layers.mask = list[0].layers.mask; g.add(m);
+      for (const c of list) g.remove(c); }
+  }
 }
 function piv(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new V3(), _p = new V3();
@@ -601,6 +615,8 @@ function setInst(mesh, i, x, y, z, ry, sc, tx = 0, tz = 0) {
   _e.set(tx, ry, tz); _q.setFromEuler(_e); _p.set(x, y, z); if (typeof sc === 'number') _s.set(sc, sc, sc); else _s.copy(sc);
   _m4.compose(_p, _q, _s); mesh.setMatrixAt(i, _m4); mesh.instanceMatrix.needsUpdate = true;
 }
+const CHUNK = 28; const chunkOf = (x, z) => Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK);
+function groupByChunk(list, xz) { const g = new Map(); for (const it of list) { const [x, z] = xz(it), k = chunkOf(x, z); if (!g.has(k)) g.set(k, []); g.get(k).push(it); } return [...g.values()]; }
 function instMesh(geo, mat, n) { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = n; scene.add(m); return m; }
 function colorize(geo, c) { const n = geo.attributes.position.count, a = new Float32Array(n * 3), col = new THREE.Color(c); for (let i = 0; i < n; i++) a.set([col.r, col.g, col.b], i * 3); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo; }
 function prep(g) { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; }
@@ -702,20 +718,22 @@ const SPECIES = {
 const treeMeshes = {};
 for (const key of Object.keys(SPECIES)) {
   const S = SPECIES[key], list = trees.filter(t => t.sp === key); if (!list.length) continue;
-  const can = instMesh(S.can, S.cm, list.length), tr = instMesh(S.tr, S.trm || mats.trunk, list.length);
-  list.forEach((t, i) => { t.can = can; t.tr = tr; t.i = i; can.setColorAt(i, S.col()); });
-  can.customDepthMaterial = tr.customDepthMaterial = windDepth; SPECIAL.push([can, S.cm === mats.trunk ? windNorm : leafNorm], [tr, windNorm]);
-  treeMeshes[key] = { can, tr };
+  treeMeshes[key] = [];
+  for (const grp of groupByChunk(list, t => [t.x, t.z])) {
+    const can = instMesh(S.can, S.cm, grp.length), tr = instMesh(S.tr, S.trm || mats.trunk, grp.length);
+    grp.forEach((t, i) => { t.can = can; t.tr = tr; t.i = i; can.setColorAt(i, S.col()); });
+    can.customDepthMaterial = tr.customDepthMaterial = windDepth; can.userData.keep = tr.userData.keep = true; SPECIAL.push([can, S.cm === mats.trunk ? windNorm : leafNorm], [tr, windNorm]);
+    treeMeshes[key].push({ can, tr }); }
 }
-const stumps = instMesh(stumpG, mats.trunk, trees.length);
+for (const grp of groupByChunk(trees, t => [t.x, t.z])) { const m = instMesh(stumpG, mats.trunk, grp.length); m.userData.keep = true; grp.forEach((t, i) => { t.stM = m; t.stI = i; }); }
 function placeTree(t, k) {
-  if (!t.alive) { setInst(t.can, t.i, 0, -50, 0, 0, 0.001); setInst(t.tr, t.i, 0, -50, 0, 0, 0.001); setInst(stumps, k, t.x, t.y - 0.05, t.z, t.ry, t.s); return; }
+  if (!t.alive) { setInst(t.can, t.i, 0, -50, 0, 0, 0.001); setInst(t.tr, t.i, 0, -50, 0, 0, 0.001); setInst(t.stM, t.stI, t.x, t.y - 0.05, t.z, t.ry, t.s); return; }
   const sh = t.shake > 0 ? Math.sin(t.shake * 40) * t.shake * 0.25 : 0;
   setInst(t.can, t.i, t.x, t.y - 0.15, t.z, t.ry, t.s, sh, sh * 0.6); setInst(t.tr, t.i, t.x, t.y - 0.15, t.z, t.ry, t.s, sh * 0.5, sh * 0.3);
-  setInst(stumps, k, 0, -50, 0, 0, 0.001);
+  setInst(t.stM, t.stI, 0, -50, 0, 0, 0.001);
 }
 trees.forEach((t, k) => { placeTree(t, k); colliders.push({ x: t.x, z: t.z, r: 0.5 * t.s, t }); });
-for (const k in treeMeshes) { treeMeshes[k].can.instanceColor.needsUpdate = true; }
+for (const k in treeMeshes) for (const c of treeMeshes[k]) c.can.instanceColor.needsUpdate = true;
 
 // rocks
 const rockClusterG = (() => { const a = rockGeo(41, 0.6), b = rockGeo(43, 0.75).scale(0.55, 0.55, 0.55).translate(0.85, -0.1, 0.35), c = rockGeo(47, 0.7).scale(0.42, 0.42, 0.42).translate(-0.7, -0.15, 0.55); return mergeGeometries([a, b, c]); })();
@@ -734,7 +752,7 @@ for (let i = 0; i < 6000 && rocks.length < 300; i++) {
   rocks.push({ x, z, y: h, s, v: Math.floor(rnd() * 6), ry: rnd() * 6.28, hp: Math.ceil(s * 3), alive: true, resp: 0, shake: 0, des, sand });
 }
 for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28 + 0.4, r = ISLE.r + 2 + (k % 3) * 2.4; const x = ISLE.x + Math.cos(a) * r, z = ISLE.z + Math.sin(a) * r; rocks.push({ x, z, y: getH(x, z), s: 0.7 + (k % 4) * 0.35, v: k % 3, ry: k, hp: 4, alive: true, resp: 0, shake: 0, des: 0, sand: 1 }); }
-const rockMeshes = rockGs.map((g, v) => { const list = rocks.filter(r => r.v === v); const m = instMesh(g, mats.rock, list.length); m.layers.enable(2); list.forEach((r, i) => { r.m = m; r.i = i; const k = rnd(); const c = r.des > 0.5 ? new THREE.Color().setHSL(0.05 + rnd() * 0.04, 0.32 + rnd() * 0.12, 0.5 + rnd() * 0.12) : k < 0.2 ? new THREE.Color().setHSL(0.02 + rnd() * 0.03, 0.14, 0.62 + rnd() * 0.08) : k < 0.35 ? new THREE.Color().setHSL(0.6, 0.06, 0.38 + rnd() * 0.08) : new THREE.Color().setHSL(0.08 + rnd() * 0.05, 0.06, 0.6 + rnd() * 0.1); m.setColorAt(i, c); /* grey, pinkish granite, dark basalt, warm sandstone */ }); return m; });
+const rockMeshes = []; rockGs.forEach((g, v) => { for (const grp of groupByChunk(rocks.filter(r => r.v === v), r => [r.x, r.z])) { const m = instMesh(g, mats.rock, grp.length); m.layers.enable(2); m.userData.keep = true; grp.forEach((r, i) => { r.m = m; r.i = i; const k = rnd(); const c = r.des > 0.5 ? new THREE.Color().setHSL(0.05 + rnd() * 0.04, 0.32 + rnd() * 0.12, 0.5 + rnd() * 0.12) : k < 0.2 ? new THREE.Color().setHSL(0.02 + rnd() * 0.03, 0.14, 0.62 + rnd() * 0.08) : k < 0.35 ? new THREE.Color().setHSL(0.6, 0.06, 0.38 + rnd() * 0.08) : new THREE.Color().setHSL(0.08 + rnd() * 0.05, 0.06, 0.6 + rnd() * 0.1); m.setColorAt(i, c); }); rockMeshes.push(m); } });
 function placeRock(r) { if (r.moss) r.moss(r); if (!r.alive) { setInst(r.m, r.i, 0, -50, 0, 0, 0.001); return; } const sh = r.shake > 0 ? Math.sin(r.shake * 50) * r.shake * 0.12 : 0; const k = r.maxhp ? 0.55 + 0.45 * Math.max(0, r.hp) / r.maxhp : 1; setInst(r.m, r.i, r.x + sh, r.y + r.s * 0.12 * k, r.z, r.ry, r.s * k); }
 rocks.forEach(r => { r.maxhp = r.hp; placeRock(r); colliders.push({ x: r.x, z: r.z, r: r.s * 0.85, rk: r }); });
 rockMeshes.forEach(m => m.instanceColor.needsUpdate = true);
@@ -769,7 +787,7 @@ for (const [x, z, h, b] of ruins) { const m = M(pillarGeo(h, b), mats.stone, sce
   const clearOf = (x, z) => Math.hypot(x - CAMP.x, z - CAMP.z) > 8 && !nearTree(x, z, 0.9) && !rocks.some(r => (r.x - x) ** 2 + (r.z - z) ** 2 < (r.s + 0.3) ** 2);
   function scatter(n, tries, test) { const out = []; for (let i = 0; i < tries && out.length < n; i++) { const x = rnd() * 320 - 160, z = rnd() * 290 - 145; if (test(x, z)) out.push([x, z]); } return out; }
   function nearScatter(list, n, r0, r1, test) { const out = []; for (let i = 0; i < n * 6 && out.length < n; i++) { const b = list[Math.floor(rnd() * list.length)], a = rnd() * TAU, r = r0 + rnd() * (r1 - r0); const x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r; if (test(x, z)) out.push([x, z]); } return out; }
-  const place = (geo, mat, pts, sFn, colFn, shadow = true, yOff = 0) => { const m = instMesh(geo, mat, pts.length); m.castShadow = shadow; pts.forEach(([x, z], i) => { setInst(m, i, x, getH(x, z) + yOff, z, rnd() * TAU, sFn()); if (colFn) m.setColorAt(i, colFn()); }); if (colFn) m.instanceColor.needsUpdate = true; return m; };
+  const place = (geo, mat, pts, sFn, colFn, shadow = true, yOff = 0) => { const m = instMesh(geo, mat, pts.length); geo.computeBoundingSphere(); m.castShadow = shadow && geo.boundingSphere.radius > 0.6; m.userData.small = geo.boundingSphere.radius < 0.9; pts.forEach(([x, z], i) => { setInst(m, i, x, getH(x, z) + yOff, z, rnd() * TAU, sFn()); if (colFn) m.setColorAt(i, colFn()); }); if (colFn) m.instanceColor.needsUpdate = true; return m; };
   const vcM = toon('#ffffff', { vc: true });
   const grassy = (x, z, g = 0.5) => sampleArr(GRS, x, z) > g && getH(x, z) > 0.3;
 
@@ -821,9 +839,9 @@ for (const [x, z, h, b] of ruins) { const m = M(pillarGeo(h, b), mats.stone, sce
   place(pebG, mats.rock, scatter(900, 30000, (x, z) => { const h = getH(x, z); return h > -0.6 && sampleArr(GRS, x, z) < 0.3 && clearOf(x, z); }), () => 0.05 + rnd() ** 2 * 0.14, () => new THREE.Color().setHSL(0.08, 0.08, 0.45 + rnd() * 0.25), false);
 
   // moss caps on rocks outside the desert and beaches
-  { const list = rocks.filter(r => r.des < 0.4 && r.sand < 0.5); const m = instMesh(canopyGeo([[0, 0, 0, 0.75], [0.55, -0.12, 0.3, 0.5], [-0.5, -0.15, -0.25, 0.45], [0.1, -0.1, -0.55, 0.4]], [0, 0, 0], 0.25), toon('#557f38'), list.length); m.castShadow = false;
+  { const mossG = canopyGeo([[0, 0, 0, 0.75], [0.55, -0.12, 0.3, 0.5], [-0.5, -0.15, -0.25, 0.45], [0.1, -0.1, -0.55, 0.4]], [0, 0, 0], 0.25); const mossM = toon('#557f38'); for (const list of groupByChunk(rocks.filter(r => r.des < 0.4 && r.sand < 0.5), r => [r.x, r.z])) { const m = instMesh(mossG, mossM, list.length); m.castShadow = false; m.userData.keep = true;
     list.forEach((r, i) => { r.moss = rr => { if (!rr.alive) { setInst(m, i, 0, -50, 0, 0, 0.001); return; } const sq = ROCK_SQ[rr.v], k = rr.maxhp ? 0.55 + 0.45 * Math.max(0, rr.hp) / rr.maxhp : 1;
-      setInst(m, i, rr.x + rr.s * k * 0.12, rr.y + rr.s * k * (0.12 + sq * 0.82), rr.z - rr.s * k * 0.08, rr.ry * 1.7, new V3(rr.s * k * 0.5, rr.s * k * 0.2, rr.s * k * 0.45)); }; r.moss(r); }); }
+      setInst(m, i, rr.x + rr.s * k * 0.12, rr.y + rr.s * k * (0.12 + sq * 0.82), rr.z - rr.s * k * 0.08, rr.ry * 1.7, new V3(rr.s * k * 0.5, rr.s * k * 0.2, rr.s * k * 0.45)); }; r.moss(r); }); } }
 
   // fallen mossy logs in the forests
   const logG = mergeGeometries([colorize(prep(new THREE.CylinderGeometry(0.26, 0.3, 3.2, 8)).rotateZ(Math.PI / 2).translate(0, 0.24, 0), '#6b4a30'), colorize(prep(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 8)).rotateZ(Math.PI / 2).translate(1.61, 0.24, 0), '#c9a16a'), colorize(prep(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 8)).rotateZ(Math.PI / 2).translate(-1.61, 0.24, 0), '#c9a16a'), colorize(prep(new THREE.SphereGeometry(0.3, 7, 4, 0, TAU, 0, Math.PI / 2)).scale(3.2, 0.5, 1).translate(0.2, 0.42, 0), '#557f36')]);
@@ -1093,7 +1111,8 @@ const CAPE = (() => {
   return { step, outer, inner, reset: () => { init = false; } };
 })();
 knight.root.traverse(o => o.layers.enable(3)); CAPE.outer.layers.enable(3); CAPE.inner.layers.enable(3);
-const horse = buildHorse(); scene.add(horse.root); horse.root.traverse(o => { if (!o.layers.isEnabled(3)) o.layers.enable(5); });
+mergeStatic(knight.root, new Set([knight.tf, ...knight.legs.map(l => l.boot)]));
+const horse = buildHorse(); scene.add(horse.root); horse.root.traverse(o => { if (!o.layers.isEnabled(3)) o.layers.enable(5); }); mergeStatic(horse.root);
 
 // ================= PARTICLES =================
 const PMAX = 900;
@@ -1135,7 +1154,7 @@ const prints = (() => {
   const p = g.attributes.position; for (let i = 0; i < n; i++) { const r = Math.hypot(p.getX(i), p.getZ(i)); const v = r > 0.5 ? 1.12 : 0.72; c.set([v, v, v], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3));
   const m = toon('#ffffff', { vc: true }); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
-  const mesh = instMesh(g, m, PRN); mesh.castShadow = false;
+  const mesh = instMesh(g, m, PRN); mesh.castShadow = false; mesh.userData.keep = true;
   const L = Array.from({ length: PRN }, () => ({ t: 0 })); let k = 0;
   for (let i = 0; i < PRN; i++) { setInst(mesh, i, 0, -50, 0, 0, 0.001); mesh.setColorAt(i, new THREE.Color(1, 1, 1)); }
   const sc = new V3(), col = new THREE.Color();
@@ -1291,7 +1310,7 @@ function placeCameras() {
   const tgt = cam.position.clone().add(camDir); rcam.up.copy(camUp).setY(-camUp.y); rcam.lookAt(tgt.x, -tgt.y, tgt.z); rcam.updateMatrixWorld();
   reflMat4.value.copy(biasM).multiply(rcam.projectionMatrix).multiply(rcam.matrixWorldInverse);
   // shadow camera follows focus, snapped
-  { const sc = sun.shadow.camera, R = Math.ceil(Math.max(26, 0.5 * Math.hypot((tw + 2) * s, (th + 2) * s / Math.sin(PITCH)) + 12));
+  { const sc = sun.shadow.camera, R = Math.ceil(Math.max(18, 0.5 * Math.hypot((tw + 2) * s, (th + 2) * s / Math.sin(PITCH)) + 6));
     if (sc.right !== R) { sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix(); }
     const L = U.uSunDir.value, lx = new V3(0, 1, 0).cross(L).normalize(), ly = L.clone().cross(lx), tex = 2 * R / sun.shadow.mapSize.x;
     const px = camFocus.dot(lx), py = camFocus.dot(ly), ctr = camFocus.clone().addScaledVector(lx, Math.round(px / tex) * tex - px).addScaledVector(ly, Math.round(py / tex) * tex - py);
@@ -1306,7 +1325,8 @@ function render() {
   const rainOn = rain.mesh.visible;
   for (const o of fx) o.visible = false;
   renderer.clippingPlanes = [clipPlane];
-  if (QS.refl) { renderer.setRenderTarget(rtR); renderer.setClearColor(skyCol, 0); renderer.clear(); renderer.render(scene, rcam); QS.reflClear = false; }
+  QS.fr = (QS.fr || 0) + 1;
+  if (QS.refl && (QS.fr % 2 === 0 || !QS.reflClear0)) { QS.reflClear0 = true; renderer.setRenderTarget(rtR); renderer.setClearColor(skyCol, 0); renderer.clear(); renderer.render(scene, rcam); QS.reflClear = false; }
   else if (!QS.reflClear) { renderer.setRenderTarget(rtR); renderer.setClearColor(skyCol, 0); renderer.clear(); QS.reflClear = true; }
   renderer.clippingPlanes = [];
   // pass A: opaque world
@@ -1838,7 +1858,7 @@ function spawnEnemy() {
     Object.assign(e, { pos: new V3(x, h, z), face: Math.random() * 6.28, kb: new V3(), hitT: 0, atkCd: 1, hopT: Math.random(), air: 0, squash: 0, wander: Math.random() * 6.28, wT: 0, spawnT: 0.6, maxhp: e.hp, stag: 0, stagMax: 1, windup: 0, strike: 0, lift: 0, vy: 0, dying: 0, fin: false });
     e.pips = new THREE.Group(); e.pips.position.y = e.type === 'slime' ? 1.15 : 0.95; e.root.add(e.pips); for (let i = 0; i < e.maxhp; i++) { const m = new THREE.Mesh(BOX, PIP_ON); m.scale.set(0.11, 0.05, 0.05); m.position.x = (i - (e.maxhp - 1) / 2) * 0.14; e.pips.add(m); } e.pips.visible = false; e.showHp = 0;
     e.slot = (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random()); e.circle = e.type === 'scarab' ? 1 + Math.random() : 0; e.retreat = 0;
-    e.root.rotation.order = 'YXZ'; e.root.position.copy(e.pos); e.root.traverse(o => o.layers.enable(4)); scene.add(e.root); enemies.push(e); burst(x, h + 0.3, z, 12, des > 0.5 ? [0.85, 0.6, 0.38] : [0.5, 0.8, 0.35], 2, 2, 0.6);
+    e.root.rotation.order = 'YXZ'; e.root.position.copy(e.pos); e.root.traverse(o => o.layers.enable(4)); mergeStatic(e.root); scene.add(e.root); enemies.push(e); burst(x, h + 0.3, z, 12, des > 0.5 ? [0.85, 0.6, 0.38] : [0.5, 0.8, 0.35], 2, 2, 0.6);
     return;
   }
 }
@@ -2141,6 +2161,25 @@ function updateMoths() {
   if (U.uDay.value > 0.5) return; let n = 0;
   for (const s of lights) { if (s.p.distanceTo(P.pos) > 16 || n++ > 3) continue; for (let k = 0; k < 3; k++) { const a = time * (2.2 + k * 0.7) + k * 2.1 + s.f, r = 0.45 + 0.25 * Math.sin(time * 1.3 + k); parts.emit(s.p.x + Math.cos(a) * r, s.p.y + 0.1 + Math.sin(time * 3.1 + k) * 0.3, s.p.z + Math.sin(a) * r, 0, 0, 0, 0.045, [0.95, 0.92, 0.8], 1, 0); } }
 }
+function chunkStatics() {
+  const all = []; scene.traverse(o => { if (o.isInstancedMesh) all.push(o); });
+  const M4 = new THREE.Matrix4(), P3 = new V3(), C3 = new THREE.Color();
+  for (const m of all) {
+    if (m.userData.keep) { m.frustumCulled = true; m.boundingSphere = null; continue; }
+    const groups = new Map();
+    for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M4); P3.setFromMatrixPosition(M4); const k = chunkOf(P3.x, P3.z); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); }
+    if (groups.size <= 1) { m.frustumCulled = true; m.boundingSphere = null; continue; }
+    for (const idx of groups.values()) {
+      const c = new THREE.InstancedMesh(m.geometry, m.material, idx.length); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.layers.mask = m.layers.mask; c.customDepthMaterial = m.customDepthMaterial; c.userData = { ...m.userData };
+      idx.forEach((src, i) => { m.getMatrixAt(src, M4); c.setMatrixAt(i, M4); if (m.instanceColor) { m.getColorAt(src, C3); c.setColorAt(i, C3); } });
+      c.instanceMatrix.needsUpdate = true; if (c.instanceColor) c.instanceColor.needsUpdate = true; c.frustumCulled = true; c.computeBoundingSphere(); m.parent.add(c);
+    }
+    m.parent.remove(m);
+  }
+}
+chunkStatics();
+scene.traverse(o => { if (o.isMesh && !(o.isInstancedMesh && o.userData.small) && o !== water) o.layers.enable(6); });
+rcam.layers.set(6);
 function updateWildlife(dt) { updateBirds(dt); updateFish(dt); updateCrabs(dt); updateBflies(dt); updateMoths(); updateWaterFX(dt); }
 
 // ================= WATER FX & LIFE =================
@@ -2164,7 +2203,7 @@ const mist = (() => {   // dithered morning mist over the pond
 const WL = { fishT: 4, flies: [], striders: [], jumps: [], debris: null, rockT: 0 };
 { // floating leaves and twigs on the pond, bobbing and drifting, pushed by wakes
   const n = 34, g = mergeGeometries([colorize(prep(new THREE.CircleGeometry(0.09, 5)).rotateX(-Math.PI / 2).scale(1, 1, 1.6), '#ffffff')]);
-  const m = instMesh(g, toon('#ffffff'), n); m.castShadow = false; const items = [];
+  const m = instMesh(g, toon('#ffffff'), n); m.castShadow = false; m.userData.keep = true; const items = [];
   seed = 515; for (let i = 0; i < n; i++) { const a = rnd() * TAU, r = rnd() * POND.r * 0.85; items.push({ x: POND.x + Math.cos(a) * r, z: POND.z + Math.sin(a) * r, vx: 0, vz: 0, ry: rnd() * TAU, ph: rnd() * TAU });
     m.setColorAt(i, new THREE.Color().setHSL(0.08 + rnd() * 0.12, 0.6, 0.35 + rnd() * 0.15)); }
   m.instanceColor.needsUpdate = true; WL.debris = { m, items };
@@ -2696,7 +2735,7 @@ function update(dt) {
     if (s.life <= 0) { s.fl.visible = s.fc.visible = false; burst(s.p.x, s.p.y - 0.2, s.p.z, 14, [0.5, 0.5, 0.5], 0.6, 1.4, 1.6, 2, 0.4); SFX.fizz(s.p); lights.splice(i, 1); } }
   const sorted = lights.slice().sort((a, b) => a.p.distanceToSquared(P.pos) - b.p.distanceToSquared(P.pos));
   PL.forEach((l, i) => { const s = sorted[i]; if (!s) { l.intensity = 0; return; } const fl = 0.85 + Math.sin(time * 13 + s.f) * 0.08 + Math.sin(time * 31 + s.f * 2) * 0.06; l.position.copy(s.p); l.intensity = (s.kind === 'fire' ? 6.5 : 4) * fl * nightBoost * (s.dim ?? 1); l.distance = s.kind === 'fire' ? 11 : 8; });
-  { const s0 = sorted[0]; if (QS.pt && s0 && s0.p.distanceTo(camFocus) < 24) { PL[0].position.x += Math.sin(time * 5.3) * 0.015; PL[0].position.z += Math.sin(time * 4.1 + 1.7) * 0.015; PL[0].shadow.needsUpdate = true; } }
+  { const s0 = sorted[0]; if (QS.pt && s0 && s0.p.distanceTo(camFocus) < 24) { PL[0].position.x += Math.sin(time * 5.3) * 0.015; PL[0].position.z += Math.sin(time * 4.1 + 1.7) * 0.015; if ((QS.fr || 0) % 2 === 0) PL[0].shadow.needsUpdate = true; } }
   for (const s of lights) { const f = 1 + Math.sin(time * 18 + s.f) * 0.12; s.fl.scale.y = (s.kind === 'fire' ? 0.65 : 0.36) * f * (0.2 + 0.8 * (s.dim ?? 1)); s.fc.scale.y = (s.kind === 'fire' ? 0.38 : 0.2) * (2 - f); if (Math.random() < dt * (s.kind === 'fire' ? 10 : 3) && s.p.distanceTo(P.pos) < 30) parts.emit(s.p.x + (Math.random() - 0.5) * 0.3, s.p.y - 0.1, s.p.z + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4 + WIND.x * gust, 1.2 + Math.random(), (Math.random() - 0.5) * 0.4 + WIND.z * gust, 1.3, Math.random() < 0.5 ? [1, 0.6, 0.2] : [1, 0.85, 0.4], 1, 0.3); }
   const hp = new V3(); knight.tools.torch.userData.flame.getWorldPosition(hp);
   handLight.position.copy(hp); handLight.intensity = held ? 6 * nightBoost * (0.9 + Math.sin(time * 17) * 0.1) : 0;
@@ -2758,7 +2797,7 @@ function update(dt) {
 const SET_KEY = 'wayfarer_settings_v1';
 const settings = Object.assign({ master: 80, music: 45, sfx: 90, quality: isTouch ? 'medium' : 'high', calm: false, btn: 100, layout: {} }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} }
-const QUAL = { low: { grass: 6000, shadow: 1024, pt: false, refl: false, ao: 0, rain: 350 }, medium: { grass: 13000, shadow: 1536, pt: true, refl: true, ao: 1, rain: 550 }, high: { grass: GRASS_N, shadow: 2048, pt: true, refl: true, ao: 1, rain: RAINN } };
+const QUAL = { low: { grass: 6000, shadow: 1024, pt: false, refl: false, ao: 0, rain: 350 }, medium: { grass: 12000, shadow: 1024, pt: true, refl: true, ao: 1, rain: 500 }, high: { grass: GRASS_N, shadow: 2048, pt: true, refl: true, ao: 1, rain: RAINN } };
 function applySettings() {
   const c = QUAL[settings.quality] || QUAL.high;
   grass.geometry.instanceCount = c.grass; QS.pt = c.pt; QS.refl = c.refl; QS.rain = c.rain; post.uniforms.uAO.value = c.ao;
@@ -2771,7 +2810,7 @@ function applySettings() {
 }
 for (const [id, k] of [['sMaster', 'master'], ['sMusic', 'music'], ['sSfx', 'sfx'], ['sBtn', 'btn']]) $(id).addEventListener('input', () => { settings[k] = +$(id).value; applySettings(); saveSettings(); });
 $('sCalm').addEventListener('change', () => { settings.calm = $('sCalm').checked; saveSettings(); });
-$('sQ').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { settings.quality = b.dataset.q; applySettings(); saveSettings(); }));
+$('sQ').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { settings.quality = b.dataset.q; settings.autoQ = false; applySettings(); saveSettings(); }));
 if (!isTouch) $('touchSet').style.display = 'none';
 let paused = false, photo = false, editLayout = false, mapT = 0;
 const TABS = ['main', 'set', 'map', 'help'];
@@ -2857,7 +2896,14 @@ $('newg').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropa
 
 // ================= LOOP =================
 let last = performance.now();
-function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; pollPad(); if (photo) photoStep(dt); else if (!paused) { if (hitStop > 0) hitStop -= dt; else update(dt); } SFX.music(enemies.some(e => !e.dead && e.pos.distanceTo(P.pos) < 11) ? 'combat' : WX.rainL > 0.5 ? 'rain' : U.uDay.value < 0.35 ? 'night' : 'day'); render(); requestAnimationFrame(frame); }
+const FPSW = { t: 0, n: 0, warm: 6 };
+function fpsWatch(rawDt) {
+  if (paused || photo || document.hidden || !started) return; FPSW.warm -= rawDt; if (FPSW.warm > 0) return;
+  FPSW.t += rawDt; FPSW.n++; if (FPSW.t < 4) return;
+  const fps = FPSW.n / FPSW.t; FPSW.t = 0; FPSW.n = 0;
+  if (settings.autoQ !== false && fps < 42 && settings.quality !== 'low') { settings.quality = settings.quality === 'high' ? 'medium' : 'low'; applySettings(); saveSettings(); toast('Graphics lowered for smoother play'); FPSW.warm = 5; }
+}
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); fpsWatch((now - last) / 1000); last = now; pollPad(); if (photo) photoStep(dt); else if (!paused) { if (hitStop > 0) hitStop -= dt; else update(dt); } SFX.music(enemies.some(e => !e.dead && e.pos.distanceTo(P.pos) < 11) ? 'combat' : WX.rainL > 0.5 ? 'rain' : U.uDay.value < 0.35 ? 'night' : 'day'); render(); requestAnimationFrame(frame); }
 function boot(data) {
   const sv = TEST ? null : loadSave();
   if (sv) { $('go').textContent = 'Continue'; $('newg').style.display = 'inline-block'; }
@@ -2865,7 +2911,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); refreshUI(); applySettings(); reveal();
   $('load').textContent = 'A knight, a horse, and a world to wander.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
