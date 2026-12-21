@@ -1149,7 +1149,7 @@ function blendPose(list, a) {
     o.rotation.set(q.x, q.y, q.z); o.position.y = q.py;
   }
 }
-const KB = [knight.hips, knight.torso, knight.head, knight.hold, ...knight.arms.flatMap(a => [a.sh, a.el]), ...knight.legs.flatMap(l => [l.hp, l.kn, l.boot])];
+const KBU = [knight.hips, knight.torso, knight.head, knight.hold, ...knight.arms.flatMap(a => [a.sh, a.el])], KBL = knight.legs.flatMap(l => [l.hp, l.kn, l.boot]);
 const HB = [horse.neck, horse.head, ...horse.legs.flatMap(l => [l.hip, l.kn, l.ft])];
 function kin(k, x, z, face, dt) {
   if (dt <= 0) return;
@@ -2025,7 +2025,7 @@ function update(dt) {
     else if (P.swim && depth < 0.85) P.swim = false;
     const sprint = run && !P.exhausted && want.lengthSq() > 0.01 && P.charge < 0; P.sprinting = sprint;
     if (sprint) { state.st -= 16 * dt; P.stT = 0; }
-    const sp = P.swim ? (sprint ? 3.8 : 2.6) : (sprint ? 6.4 : 3.2) * (depth > 0.3 ? 0.6 : 1) * (P.atk >= 0 ? 0.45 : 1) * (P.charge >= 0 || P.block ? 0.4 : 1);
+    const sp = P.swim ? (sprint ? 3.8 : 2.6) : (sprint ? 6.4 : 2.7) * (depth > 0.3 ? 0.6 : 1) * (P.atk >= 0 ? 0.45 : 1) * (P.charge >= 0 || P.block ? 0.4 : 1);
     const tv = want.clone().multiplyScalar(sp);
     if (P.down > 0) { P.down -= dt; P.vel.multiplyScalar(Math.max(0, 1 - 6 * dt)); }
     else if (P.side > 0) { P.side -= dt; const u = 1 - Math.max(0, P.side) / 0.26; P.vel.copy(P.sideDir).multiplyScalar(8 * (1 - u * 0.8)); }
@@ -2140,10 +2140,10 @@ function update(dt) {
     const K = knight, mounted = state.mounted, MA = P.mountAnim;
     if (!mounted && !MA) kin(P.kin, P.pos.x, P.pos.z, P.face, dt); else { P.kin.px = P.pos.x; P.kin.pz = P.pos.z; }
     const kk = mounted ? HS.kin : P.kin;
-    const sp = mounted || MA ? 0 : Math.hypot(P.vel.x, P.vel.z); const amt = clamp(sp / 3.3, 0, 1.4) * (P.roll > 0 ? 0 : 1);
+    const sp = mounted || MA ? 0 : Math.hypot(P.vel.x, P.vel.z); const amt = clamp(sp / 2.7, 0, 1.4) * (P.roll > 0 ? 0 : 1);
     let snap = P.roll > 0 || P.rollEnd; P.rollEnd = false;
     const runK = smooth(4.6, 6.4, sp), aC = Math.min(1, amt);
-    let tx0 = 0, ty0 = 0, tz0 = 0, hx = 0, hz = 0; K.hips.position.x = 0;
+    let tx0 = 0, ty0 = 0, tz0 = 0, hx = 0, hz = 0; K.hips.position.x = 0; K.torso.position.x = 0;
     // exertion drives breathing; footfalls drive armour bounce
     P.exert = clamp((P.exert || 0) + dt * ((P.sprinting && sp > 1 ? 0.22 : 0) + (P.atk >= 0 || P.block ? 0.12 : 0)) - dt * 0.05, 0, 1);
     P.brPh = (P.brPh || 0) + dt * (2.0 + P.exert * 5.5); const br = Math.sin(P.brPh), brA = 0.005 + P.exert * 0.014;
@@ -2165,23 +2165,29 @@ function update(dt) {
       }
       K.root.position.copy(P.pos); K.root.position.y = P.pos.y + P.swimY;
     } else if (!mounted) {
-      const prevC = Math.cos(P.ph); P.ph += dt * (1.6 + sp * 0.95) * (sp > 0.2 && P.roll <= 0 ? 1 : 0);
-      const s = Math.sin(P.ph), c = Math.cos(P.ph);
+      const prevS = Math.sin(P.ph);
       const fw = fwd(P.face), slope = clamp((getH(P.pos.x + fw.x * 0.6, P.pos.z + fw.z * 0.6) - getH(P.pos.x - fw.x * 0.6, P.pos.z - fw.z * 0.6)) / 1.2, -0.8, 0.8);
       const strideK = 1 - Math.max(0, -slope) * 0.45;   // shorter, braced steps downhill
-      K.legs.forEach((L, i) => { const ph = P.ph + (i ? Math.PI : 0), sw = Math.sin(ph), cw = Math.cos(ph);
-        const lift = Math.pow(Math.max(0, cw), 1.5);   // knee drives up high during the swing phase: a heavy, marching stomp
-        L.hp.rotation.set((-sw * (0.5 + 0.3 * runK) * strideK - lift * (0.55 - 0.2 * runK)) * aC, 0, 0);
-        L.kn.rotation.x = (lift * (1.25 + 0.5 * runK) + 0.08) * aC;
-        L.boot.rotation.x = (-sw * 0.35 + Math.max(0, cw) * 0.3) * aC; });
-      K.hips.position.y = 0.95 - 0.035 * aC + Math.abs(c) * 0.04 * aC * (1 - runK) + Math.abs(c) * 0.09 * runK * aC - 0.06 * runK;
-      K.hips.rotation.set(0.04 * aC + 0.16 * runK, s * 0.16 * aC, s * 0.05 * aC * (1 - runK));
+      // foot-locked gait: during stance the foot moves backward at exactly ground speed, so it stays planted; cadence comes from speed
+      const LEG = 0.82, D = lerp(0.6, 0.38, runK), A = Math.max(0.1, (0.7 + 0.15 * runK) * strideK * aC), X = LEG * Math.sin(A);
+      P.ph += dt * TAU * (D * sp / (2 * X)) * (sp > 0.2 && P.roll <= 0 ? 1 : 0);
+      const s = Math.sin(P.ph), c = Math.cos(P.ph);
+      K.legs.forEach((L, i) => { const p = (((P.ph / TAU) + (i ? 0.5 : 0)) % 1 + 1) % 1;
+        let x, lift = 0;
+        if (p < D) x = X - 2 * X * (p / D);
+        else { const q = (p - D) / (1 - D); x = -X + 2 * X * (q * q * (3 - 2 * q)); lift = Math.sin(Math.PI * q); }
+        const th = Math.asin(clamp(x / LEG, -0.95, 0.95));
+        const hpR = -th - lift * (0.5 - 0.15 * runK) * aC, knR = 0.06 * aC + lift * (1.2 + 0.5 * runK) * aC;   // knee drives high in the swing: a heavy stomp
+        L.hp.rotation.set(hpR, 0, 0); L.kn.rotation.x = knR;
+        L.boot.rotation.x = p < D ? -(hpR + knR) : -(hpR + knR) * 0.5 + 0.25 * lift * aC; });
+      K.hips.position.y = 0.95 - 0.035 * aC + Math.abs(s) * 0.04 * aC * (1 - runK) + Math.abs(c) * 0.09 * runK * aC - 0.06 * runK;
+      K.hips.rotation.set(0.04 * aC + 0.16 * runK, s * 0.05 * aC, s * 0.05 * aC * (1 - runK));
       ty0 = -s * (0.22 + 0.15 * runK) * aC; tx0 = 0.1 * runK + 0.04 * aC + P.leanF + Math.max(0, slope) * 0.35 * aC - Math.max(0, -slope) * 0.12 * aC; tz0 = -s * 0.04 * aC; hx = -(0.04 * aC + 0.22 * runK) * 0.7 - P.leanF * 0.5;
-      K.hips.position.x = s * 0.035 * aC * (1 - 0.5 * runK);           // weight shifts over the planted foot
+      K.torso.position.x = s * 0.03 * aC * (1 - 0.5 * runK);           // upper body shifts over the planted foot (hips stay put so feet don't skate)
       K.hips.rotation.z += P.bank;                                       // lean into turns
       K.hips.position.y -= Math.max(0, -slope) * 0.04 * aC;
       if (aC < 0.05 && P.roll <= 0) { const w = Math.sin(time * 0.7); K.hips.rotation.z = w * 0.025; K.hips.position.y -= 0.008 * (1 + w); K.legs[0].kn.rotation.x += Math.max(0, w) * 0.1; K.legs[1].kn.rotation.x += Math.max(0, -w) * 0.1; }
-      if (sp > 0.5 && P.roll <= 0 && Math.sign(prevC) !== Math.sign(c)) { const side = s > 0 ? -1 : 1; P.bump = 1; shake = Math.max(shake, 0.015 * (1 - runK)); const fp = P.pos.clone().add(fwd(P.face + Math.PI / 2).multiplyScalar(0.12 * side)); footFX(fp.x, fp.z, P.face, false, true); if (-P.pos.y > 0.05) addRipple(P.pos.x, P.pos.z, 0.7); }
+      if (sp > 0.5 && P.roll <= 0 && Math.sign(prevS) !== Math.sign(s)) { const side = s > 0 ? -1 : 1; P.bump = 1; shake = Math.max(shake, 0.015 * (1 - runK)); const fp = P.pos.clone().add(fwd(P.face + Math.PI / 2).multiplyScalar(0.12 * side)); footFX(fp.x, fp.z, P.face, false, true); if (-P.pos.y > 0.05) addRipple(P.pos.x, P.pos.z, 0.7); }
       if (-P.pos.y > 0.15 && sp < 0.4) { P.rip -= dt; if (P.rip < 0) { P.rip = 1.5; addRipple(P.pos.x, P.pos.z, 0.5); } }
       K.root.position.copy(P.pos); K.root.position.y = P.pos.y + P.swimY;
     } else {
@@ -2334,7 +2340,7 @@ function update(dt) {
       K.hips.position.y -= lower;
       K.legs.forEach((L, i) => { const r = d[i] + lower; if (r > 0.005) { const a = Math.acos(clamp(1 - r / 0.84, 0, 1)); L.hp.rotation.x -= a; L.kn.rotation.x += 2 * a; } });
     }
-    blendPose(KB, snap ? 1 : 1 - Math.exp(-24 * dt));
+    { const a = snap ? 1 : 1 - Math.exp(-24 * dt); blendPose(KBU, a); blendPose(KBL, !mounted && !P.swim && sp > 0.5 && P.roll <= 0 ? Math.max(a, 1 - Math.exp(-70 * dt)) : a); }
     // cape + plume springs
     const csp = mounted ? HS.speed : kk.sp, fa = kk.fa;
     const T = clamp(0.12 + csp * 0.075 - fa * 0.025 + (mounted ? 0.35 : 0) + (P.roll > 0 ? 0.8 : 0) + (P.swim && !mounted && Math.hypot(P.vel.x, P.vel.z) > 0.4 ? 1.0 : 0), -0.25, 1.6);
