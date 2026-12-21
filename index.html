@@ -1437,7 +1437,7 @@ const PIP_ON = new THREE.MeshBasicMaterial({ color: '#e8523e' }), PIP_OFF = new 
 function parry(e) {
   e.stag = 1.4; e.stagMax = 1.4; e.windup = 0; e.strike = 0; e.fin = false; e.kb.copy(e.pos.clone().sub(P.pos).setY(0).normalize().multiplyScalar(6));
   for (const m of e.mats) m.emissive.setRGB(0.9, 0.8, 0.3); e.hitT = 0.12;
-  hitStop = Math.max(hitStop, 0.18); shake = Math.max(shake, 0.2); P.riposte = 1.4;
+  hitStop = Math.max(hitStop, 0.18); shake = Math.max(shake, 0.2); P.riposte = 1.4; P.parryA = 0.3;
   floatText(P.pos.clone().setY(P.pos.y + 2.3), 'Parry!', '#ffd25a', true); SFX.clang(true);
   const hp = new V3(); knight.arms[0].hand.getWorldPosition(hp); burst(hp.x, hp.y, hp.z, 18, [1, 0.88, 0.45], 3.5, 2.5, 0.35, 1, -4); rumble(160, 0.5, 0.9);
 }
@@ -1448,6 +1448,7 @@ function doDodge() {
   if (P.swim) { if (state.st < 15 || P.exhausted) { exhaustedFlash(); return; } const iv0 = inputVec(); const d0 = iv0.lengthSq() > 0.04 ? new V3(iv0.x, 0, iv0.y).normalize() : fwd(P.face); P.vel.addScaledVector(d0, 5); P.face = Math.atan2(d0.x, d0.z); state.st -= 15; P.stT = 0; addRipple(P.pos.x, P.pos.z, 1); burst(P.pos.x, 0.05, P.pos.z, 10, [0.92, 0.97, 1], 2, 2.5, 0.5); SFX.step('water', P.pos, true); return; }
   if (P.roll > 0) return; if (state.st < 18 || P.exhausted) { exhaustedFlash(); return; }
   const iv = inputVec(); const dir = iv.lengthSq() > 0.04 ? new V3(iv.x, 0, iv.y).normalize() : fwd(P.face);
+  if ((P.block || P.lock) && Math.abs(dir.dot(fwd(P.face))) < 0.6 && !(P.side > 0)) { P.side = 0.26; P.sideDir = dir; P.iframe = 0.2; state.st -= 12; P.stT = 0; SFX.step(surf(P.pos.x, P.pos.z), P.pos, false); return; }
   P.roll = 0.42; P.rollDir = dir; P.face = Math.atan2(dir.x, dir.z); P.iframe = 0.34; P.dodgeMsg = false; P.atk = -1; P.charge = -1; state.st -= 22; P.stT = 0;
   SFX.roll(); burst(P.pos.x, P.pos.y + 0.1, P.pos.z, 6, [0.8, 0.72, 0.58], 1.5, 1.2, 0.5, 1, -4);
 }
@@ -1472,7 +1473,7 @@ const SWINGS = {
   axe: { rx: [-1.0, -1.2, -1.3], rz: [0.2, 0.2, 0.2], ex: [-0.5, -0.7, -0.15], ty: [0, -1.25, 0.4], tx: [0, -0.05, 0.15], hz: Math.PI / 2, two: true, dip: 0.04 },
   pick: { rx: [-0.9, -3.05, -0.25], rz: [0.15, 0.05, 0.05], ex: [-0.4, -0.7, 0], ty: [0, 0, 0], tx: [0, -0.25, 0.55], two: true, dip: 0.12 },
 };
-const COMBOS = [['slashR', 'slashL', 'slam'], ['diag', 'rise', 'thrust']];
+const COMBOS = [['slashR', 'slashL', 'diag', 'slam'], ['diag', 'rise', 'slashL', 'thrust']];
 function showArc(a) { slashT = 0.2; slashVert = a === 'v'; slashStab = a === 's'; slashFlip = a === 'hf' || a === 'r'; slashTilt = a === 'd' ? -0.7 : a === 'r' ? 0.7 : 0; }
 function startAction() {
   const s = SLOTS[state.slot];
@@ -1485,8 +1486,8 @@ function startAction() {
   }
   if (s === 'salve') { if (state.inv.salve <= 0) { toast('No salve — craft from 2 gel'); return; } if (state.hp >= 100) { toast('Already at full health'); return; } state.inv.salve--; state.hp = Math.min(100, state.hp + 45); floatText(P.pos.clone().setY(P.pos.y + 2.4), '+45', '#7cf08a'); burst(P.pos.x, P.pos.y + 1, P.pos.z, 16, [0.5, 1, 0.5], 1, 2, 0.8, 1, 0); SFX.gulp(); refreshUI(); return; }
   if (s === 'whistle') { useWhistle(); return; }
-  if (s === 'sword') { P.combo = (time - P.lastSwingEnd < 0.45 && P.combo < 2 && P.lastTool === 'sword') ? P.combo + 1 : 0; if (P.combo === 0) P.cset = Math.random() < 0.5 ? 0 : 1; P.kind = COMBOS[P.cset][P.combo]; if (P.combo === 0 && P.sprinting && !state.mounted) P.kind = 'thrust'; P.atkDur = P.combo === 2 ? 0.48 : 0.32; state.st = Math.max(0, state.st - (P.combo === 2 ? 9 : 5)); P.stT = 0; }
-  else { P.combo = 0; P.kind = s; P.atkDur = s === 'pick' ? 0.55 : 0.5; }
+  if (s === 'sword') { P.combo = (time - P.lastSwingEnd < 0.45 && P.combo < 3 && P.lastTool === 'sword') ? P.combo + 1 : 0; if (P.combo === 0) P.cset = Math.random() < 0.5 ? 0 : 1; P.kind = COMBOS[P.cset][P.combo]; if (P.combo === 0 && P.sprinting && !state.mounted) P.kind = 'thrust'; P.atkDur = P.combo === 3 ? 0.5 : 0.34; state.st = Math.max(0, state.st - (P.combo === 3 ? 9 : 5)); P.stT = 0; }
+  else { P.combo = 0; P.kind = s; P.atkDur = s === 'pick' ? 0.66 : 0.6; }
   P.atk = 0.0001; P.atkTool = s; P.lastTool = s; P.atkHit = false; P.swished = false; P.lunged = false;
   const base = state.mounted ? HS.pos : P.pos; let best = null, bd = 4.5;
   for (const e of enemies) { if (e.dying) continue; const d = e.pos.distanceTo(base); if (d < bd) { bd = d; best = e; } }
@@ -1500,7 +1501,7 @@ function breakPlaced(o) {
 }
 function resolveHit() {
   const tool = P.atkTool; const base = state.mounted ? HS.pos : P.pos; const f = state.mounted ? HS.face : P.face; const dir = fwd(f);
-  const fin = tool === 'sword' && P.combo === 2;
+  const fin = tool === 'sword' && P.combo === 3;
   const reach = (tool === 'sword' ? 2.3 : 1.9) + (state.mounted ? 0.9 : 0) + (fin ? 0.5 : 0) + (P.kind === 'thrust' ? 0.4 : 0);
   let hits = 0;
   for (const e of enemies) {
@@ -1510,6 +1511,7 @@ function resolveHit() {
     let dmg = tool === 'sword' ? state.swordLv * (fin ? 2 : 1) : 1; if (P.riposte > 0 && tool === 'sword') { dmg *= 2; floatText(e.pos.clone().setY(e.pos.y + 1.9), 'Riposte!', '#ffd25a', true); } hurtEnemy(e, dmg, d.lengthSq() ? d : dir.clone(), fin); hits++; rumble(fin ? 140 : 70, fin ? 0.6 : 0.2, fin ? 0.8 : 0.5);
   }
   if (hits && tool === 'sword') P.riposte = 0;
+  if (hits) P.impact = 0.14;
   if (hits) { hitStop = Math.max(hitStop, fin ? 0.11 : 0.06); shake = Math.max(shake, fin ? 0.3 : 0.14); }
   { let best = null, bd = 2.0; for (const o of placedObjs) { const d = Math.hypot(o.p.x - base.x, o.p.z - base.z); if (d < bd && (d < 0.6 || new V3(o.p.x - base.x, 0, o.p.z - base.z).normalize().dot(dir) > 0.2)) { bd = d; best = o; } }
     if (best && !hits) { breakPlaced(best); hits++; } }
@@ -1691,13 +1693,15 @@ function hurtPlayer(d, dir, src) {
   if (P.block && src && !P.dead && fwd(P.face).dot(dir.clone().negate()) > 0.15) {
     if (P.blockT < 0.3) { parry(src); return; }
     state.st -= 20; P.stT = 0; SFX.clang(false); const hp = new V3(); knight.arms[0].hand.getWorldPosition(hp); burst(hp.x, hp.y, hp.z, 10, [1, 1, 0.95], 3, 2, 0.25, 1, -4);
-    P.vel.addScaledVector(dir, 3); src.kb.copy(dir).negate().multiplyScalar(4);
+    const heavyB = (src.dmg || 0) >= 16; P.vel.addScaledVector(dir, heavyB ? 5 : 3); src.kb.copy(dir).negate().multiplyScalar(4); P.blockHit = heavyB ? 0.4 : 0.25;
     if (state.st <= 0) { state.st = 0; P.guardBreak = 0.9; P.block = false; P.flinch = 0.3; floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Guard broken', '#ff9a7a'); d = Math.round(d * 0.5); }
     else { floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Blocked', '#d8dde4'); rumble(80, 0.3, 0.4); return; }
   }
   if (P.inv > 0 || P.dead || P.mountAnim || P.sleeping) return; state.hp -= d; P.inv = 0.7; P.flinch = 0.3; shake = 0.25; hitStop = Math.max(hitStop, 0.05); $('hurt').style.opacity = settings.calm ? 0.4 : 1; setTimeout(() => $('hurt').style.opacity = 0, 180);
   const base = state.mounted ? HS.pos : P.pos; floatText(base.clone().setY(base.y + 2.4), '-' + d, '#ff7a6a');
   if (!state.mounted) P.vel.addScaledVector(dir, 7);
+  { const f = fwd(P.face); P.hitF = dir.x * f.x + dir.z * f.z; P.hitR = dir.x * f.z - dir.z * f.x; }
+  if (!state.mounted && d >= 16 && Math.random() < 0.5 && state.hp - 0 > 0) { P.down = 1.3; P.atk = -1; P.charge = -1; P.block = false; P.inv = Math.max(P.inv, 1.5); shake = 0.35; }
   burst(base.x, base.y + 1.2, base.z, 10, [0.9, 0.25, 0.2], 2.5, 2, 0.5); SFX.hurt(); rumble(200, 0.8, 0.4);
   if (state.hp <= 0) { state.hp = 0; P.dead = 2.2; $('dead').style.display = 'grid'; if (state.mounted) toggleMount(); }
   refreshUI();
@@ -1972,7 +1976,7 @@ function update(dt) {
       if (was < 0.6 && P.charge >= 0.6) { SFX.ding(); burst(hp2.x, hp2.y, hp2.z, 12, [1, 0.88, 0.45], 2, 1.5, 0.4, 1, 0); }
       if (Math.random() < dt * 30) { const a = Math.random() * TAU; parts.emit(hp2.x + Math.cos(a) * 0.9, hp2.y + (Math.random() - 0.3) * 0.6, hp2.z + Math.sin(a) * 0.9, -Math.cos(a) * 2.6, 0, -Math.sin(a) * 2.6, 0.32, P.charge >= 0.6 ? [1, 0.9, 0.5] : [0.85, 0.9, 1], 1, 0); }
     } else { if (P.charge >= 0.6 && state.st >= 8) startSpin(); P.charge = -1; }
-  } else if (P.atk < 0 && started && !P.dead && !P.block && !P.sleeping) {
+  } else if (P.atk < 0 && started && !P.dead && !P.block && !P.sleeping && !(P.down > 0)) {
     if (actPress) { actPress = false; startAction(); }
     else if (actHeld) { if (swordSel) { if (time - actPressT > 0.28 && state.st > 10 && !P.swim) P.charge = 0; } else startAction(); }
   }
@@ -1984,9 +1988,11 @@ function update(dt) {
   if (P.atk >= 0 && P.atkTool !== 'spin') {
     const u = P.atk / P.atkDur;
     const SK = SWINGS[P.kind];
-    if (SK && !P.swished && u > 0.3) { P.swished = true; SFX.swish(P.atkTool === 'sword' ? (P.combo === 2 ? 2 : 0) : 1); if (P.atkTool === 'sword') showArc(SK.arc); }
+    const hvy = P.atkTool === 'axe' || P.atkTool === 'pick';
+    if (SK && !P.swished && u > (hvy ? 0.4 : 0.3)) { P.swished = true; SFX.swish(P.atkTool === 'sword' ? (P.combo === 3 ? 2 : 0) : 1); if (P.atkTool === 'sword') showArc(SK.arc); }
     if (SK && SK.lunge && !P.lunged && u > 0.3 && !state.mounted) { P.lunged = true; P.lunge = 0.16; P.vel.addScaledVector(fwd(P.face), SK.lunge); }
-    if (!P.atkHit && u > 0.45) { P.atkHit = true; resolveHit(); }
+    else if (P.atkTool === 'sword' && !P.lunged && u > 0.28 && !state.mounted) { P.lunged = true; P.lunge = 0.1; P.vel.addScaledVector(fwd(P.face), 3.2); }
+    if (!P.atkHit && u > (hvy ? 0.5 : 0.45)) { P.atkHit = true; resolveHit(); }
     if (u >= 1) { P.atk = -1; P.lastSwingEnd = time; }
   }
 
@@ -2021,13 +2027,15 @@ function update(dt) {
     if (sprint) { state.st -= 16 * dt; P.stT = 0; }
     const sp = P.swim ? (sprint ? 3.8 : 2.6) : (sprint ? 6.4 : 3.2) * (depth > 0.3 ? 0.6 : 1) * (P.atk >= 0 ? 0.45 : 1) * (P.charge >= 0 || P.block ? 0.4 : 1);
     const tv = want.clone().multiplyScalar(sp);
-    if (P.roll > 0) { P.roll -= dt; const u = 1 - Math.max(0, P.roll) / 0.42; P.vel.copy(P.rollDir).multiplyScalar(10.5 * (1 - u * 0.65)); if (P.roll <= 0) { P.roll = 0; P.rollEnd = true; } }
+    if (P.down > 0) { P.down -= dt; P.vel.multiplyScalar(Math.max(0, 1 - 6 * dt)); }
+    else if (P.side > 0) { P.side -= dt; const u = 1 - Math.max(0, P.side) / 0.26; P.vel.copy(P.sideDir).multiplyScalar(8 * (1 - u * 0.8)); }
+    else if (P.roll > 0) { P.roll -= dt; const u = 1 - Math.max(0, P.roll) / 0.42; P.vel.copy(P.rollDir).multiplyScalar(10.5 * (1 - u * 0.65)); if (P.roll <= 0) { P.roll = 0; P.rollEnd = true; P.land = 0.2; } }
     else if (P.lunge <= 0) { const ac = (P.swim ? 4 : 14) * dt; P.vel.x += (tv.x - P.vel.x) * Math.min(1, ac); P.vel.z += (tv.z - P.vel.z) * Math.min(1, ac); }
     const np = P.pos.clone().addScaledVector(P.vel, dt);
     P.pos.copy(np);
     collide(P.pos, 0.35); P.pos.y = P.swim ? 0 : getH(P.pos.x, P.pos.z);
     if (P.block && P.lock) P.face = angLerp(P.face, Math.atan2(P.lock.pos.x - P.pos.x, P.lock.pos.z - P.pos.z), Math.min(1, 10 * dt));
-    else if (want.lengthSq() > 0.01 && P.atk < 0 && P.roll <= 0) P.face = angLerp(P.face, Math.atan2(want.x, want.z), Math.min(1, 14 * dt));
+    else if (want.lengthSq() > 0.01 && P.atk < 0 && P.roll <= 0 && !(P.side > 0) && !(P.down > 0)) P.face = angLerp(P.face, Math.atan2(want.x, want.z), Math.min(1, 14 * dt));
     if (HS.spookCd > 0) HS.spookCd -= dt;
     { let thr = null; for (const e of enemies) if (!e.dead && !e.dying && e.pos.distanceTo(HS.pos) < 5) { thr = e; break; }
       if (thr && !(HS.spookCd > 0) && !HS.called) { HS.spook = 1.8; HS.spookCd = 7; HS.rear = 1.25; HS.follow = false; HS.idle = null; SFX.neigh(HS.pos); HS.spookDir = Math.atan2(HS.pos.x - thr.pos.x, HS.pos.z - thr.pos.z); } }
@@ -2135,7 +2143,13 @@ function update(dt) {
     const sp = mounted || MA ? 0 : Math.hypot(P.vel.x, P.vel.z); const amt = clamp(sp / 3.3, 0, 1.4) * (P.roll > 0 ? 0 : 1);
     let snap = P.roll > 0 || P.rollEnd; P.rollEnd = false;
     const runK = smooth(4.6, 6.4, sp), aC = Math.min(1, amt);
-    let tx0 = 0, ty0 = 0, tz0 = 0, hx = 0;
+    let tx0 = 0, ty0 = 0, tz0 = 0, hx = 0, hz = 0; K.hips.position.x = 0;
+    // exertion drives breathing; footfalls drive armour bounce
+    P.exert = clamp((P.exert || 0) + dt * ((P.sprinting && sp > 1 ? 0.22 : 0) + (P.atk >= 0 || P.block ? 0.12 : 0)) - dt * 0.05, 0, 1);
+    P.brPh = (P.brPh || 0) + dt * (2.0 + P.exert * 5.5); const br = Math.sin(P.brPh), brA = 0.005 + P.exert * 0.014;
+    P.bump = Math.max(0, (P.bump || 0) - dt * 7);
+    P.leanF = lerp(P.leanF || 0, mounted || P.swim ? 0 : clamp(kk.fa * 0.02, -0.28, 0.3), Math.min(1, dt * 7));
+    P.bank = lerp(P.bank || 0, mounted || P.swim ? 0 : clamp(-kk.ra * 0.018, -0.22, 0.22), Math.min(1, dt * 7));
     P.swimY = lerp(P.swimY || 0, P.swim && !mounted ? (sp > 0.4 ? -1.02 : -1.3) : 0, Math.min(1, dt * 6));
     if (!mounted && P.swim) {
       const moving = sp > 0.4, prevSt = (P.ph % TAU) / TAU; P.ph += dt * (moving ? 2.4 + sp * 0.5 : 1.6); const st = (P.ph % TAU) / TAU;
@@ -2151,17 +2165,22 @@ function update(dt) {
       }
       K.root.position.copy(P.pos); K.root.position.y = P.pos.y + P.swimY;
     } else if (!mounted) {
-      const prev = Math.sin(P.ph); P.ph += dt * (1.6 + sp * 0.95) * (sp > 0.2 && P.roll <= 0 ? 1 : 0);
+      const prevC = Math.cos(P.ph); P.ph += dt * (1.6 + sp * 0.95) * (sp > 0.2 && P.roll <= 0 ? 1 : 0);
       const s = Math.sin(P.ph), c = Math.cos(P.ph);
+      const fw = fwd(P.face), slope = clamp((getH(P.pos.x + fw.x * 0.6, P.pos.z + fw.z * 0.6) - getH(P.pos.x - fw.x * 0.6, P.pos.z - fw.z * 0.6)) / 1.2, -0.8, 0.8);
+      const strideK = 1 - Math.max(0, -slope) * 0.45;   // shorter, braced steps downhill
       K.legs.forEach((L, i) => { const ph = P.ph + (i ? Math.PI : 0), sw = Math.sin(ph), cw = Math.cos(ph);
-        L.hp.rotation.set(-sw * (0.5 + 0.3 * runK) * aC, 0, 0);
+        L.hp.rotation.set(-sw * (0.5 + 0.3 * runK) * aC * strideK, 0, 0);
         L.kn.rotation.x = (Math.max(0, cw) * (0.85 + 0.8 * runK) + 0.08) * aC;
         L.boot.rotation.x = (-sw * 0.35 + Math.max(0, cw) * 0.3) * aC; });
       K.hips.position.y = 0.95 - 0.035 * aC + Math.abs(c) * 0.04 * aC * (1 - runK) + Math.abs(c) * 0.09 * runK * aC - 0.06 * runK;
       K.hips.rotation.set(0.04 * aC + 0.16 * runK, s * 0.16 * aC, s * 0.05 * aC * (1 - runK));
-      ty0 = -s * (0.22 + 0.15 * runK) * aC; tx0 = 0.06 * runK; tz0 = -s * 0.04 * aC; hx = -(0.04 * aC + 0.22 * runK) * 0.7;
+      ty0 = -s * (0.22 + 0.15 * runK) * aC; tx0 = 0.1 * runK + 0.04 * aC + P.leanF + Math.max(0, slope) * 0.35 * aC - Math.max(0, -slope) * 0.12 * aC; tz0 = -s * 0.04 * aC; hx = -(0.04 * aC + 0.22 * runK) * 0.7 - P.leanF * 0.5;
+      K.hips.position.x = s * 0.035 * aC * (1 - 0.5 * runK);           // weight shifts over the planted foot
+      K.hips.rotation.z += P.bank;                                       // lean into turns
+      K.hips.position.y -= Math.max(0, -slope) * 0.04 * aC;
       if (aC < 0.05 && P.roll <= 0) { const w = Math.sin(time * 0.7); K.hips.rotation.z = w * 0.025; K.hips.position.y -= 0.008 * (1 + w); K.legs[0].kn.rotation.x += Math.max(0, w) * 0.1; K.legs[1].kn.rotation.x += Math.max(0, -w) * 0.1; }
-      if (sp > 0.5 && P.roll <= 0 && Math.sign(prev) !== Math.sign(s)) { const side = s > 0 ? 1 : -1; const fp = P.pos.clone().add(fwd(P.face + Math.PI / 2).multiplyScalar(0.12 * side)); footFX(fp.x, fp.z, P.face, false, true); if (-P.pos.y > 0.05) addRipple(P.pos.x, P.pos.z, 0.7); }
+      if (sp > 0.5 && P.roll <= 0 && Math.sign(prevC) !== Math.sign(c)) { const side = s > 0 ? -1 : 1; P.bump = 1; const fp = P.pos.clone().add(fwd(P.face + Math.PI / 2).multiplyScalar(0.12 * side)); footFX(fp.x, fp.z, P.face, false, true); if (-P.pos.y > 0.05) addRipple(P.pos.x, P.pos.z, 0.7); }
       if (-P.pos.y > 0.15 && sp < 0.4) { P.rip -= dt; if (P.rip < 0) { P.rip = 1.5; addRipple(P.pos.x, P.pos.z, 0.5); } }
       K.root.position.copy(P.pos); K.root.position.y = P.pos.y + P.swimY;
     } else {
@@ -2170,14 +2189,20 @@ function update(dt) {
       K.hips.position.y = 0.95 + Math.abs(Math.sin(HS.ph * TAU * 2)) * 0.045 * g.wT;
       K.hips.rotation.set(-0.05 - horse.body.rotation.x * 0.6 + 0.14 * g.wG + 0.35 * g.rr + (HS.charge > 0 ? 0.25 : 0), 0, -horse.body.rotation.z * 0.5);
     }
-    K.torso.position.y = 0.05 + Math.sin(time * 2.2) * 0.007;
+    K.torso.position.y = 0.05 + br * brA - Math.sin(P.bump * Math.PI) * 0.014;
     P.lookT -= dt; if (P.lookT < 0) { P.lookT = 1.5 + Math.random() * 3; P.lookTo = (sp < 0.3 && P.atk < 0) ? (Math.random() - 0.5) * 1.3 : 0; }
+    { let tgt = null, td = 9; for (const e of enemies) { if (e.dead || e.dying) continue; const d = e.pos.distanceTo(P.pos); if (d < td) { td = d; tgt = e.pos; } }
+      if (!tgt && !mounted && sp < 0.3 && HS.pos.distanceTo(P.pos) < 5) tgt = HS.pos;
+      P.tracking = !!tgt;
+      if (tgt && P.atk < 0) { const rel = Math.atan2(Math.sin(Math.atan2(tgt.x - P.pos.x, tgt.z - P.pos.z) - P.face), Math.cos(Math.atan2(tgt.x - P.pos.x, tgt.z - P.pos.z) - P.face));
+        P.lookTo = clamp(rel, -1.1, 1.1);
+        if (!mounted && !P.swim && sp < 0.2 && Math.abs(rel) > 1.2 && tgt !== HS.pos && !P.block && !(P.down > 0)) P.face = angLerp(P.face, P.face + rel, Math.min(1, dt * 3)); } }
     // arms & attacks
     const aR = K.arms[0], aL = K.arms[1]; const ph = P.ph; const aSw = mounted ? 0.1 : (0.45 + 0.45 * runK) * aC;
     let lx = -Math.sin(ph) * aSw - (mounted ? 0.7 : 0), lz = -0.12, lex = -(0.2 + 0.25 * aC + 1.0 * runK) - Math.max(0, Math.sin(ph)) * 0.35 * aC - (mounted ? 0.6 : 0);
     let rx = Math.sin(ph) * aSw * 0.7 - (mounted ? 0.5 : 0), rz = 0.12, ex = -(0.25 + 0.25 * aC + 1.0 * runK) - Math.max(0, -Math.sin(ph)) * 0.3 * aC, ty = 0, tx = 0, spinAng = 0;
-    let hold = Math.PI / 2, holdZ = 0, dip = 0;
-    if (!mounted && aC < 0.05) { const br = Math.sin(time * 2.2) * 0.03; lx += br; rx -= br; }
+    let hold = Math.PI / 2, holdZ = 0, dip = 0, atkK = 0;
+    if (!mounted && aC < 0.05) { lx += br * brA * 4; rx -= br * brA * 4; lz -= br * brA * 3; rz -= br * brA * 3; }
     const tool = SLOTS[state.slot]; let holding = !(P.swim && !mounted) && ['sword', 'axe', 'pick', 'torch'].includes(tool) ? tool : null;
     P.idleT = sp < 0.2 && P.atk < 0 && !mounted ? (P.idleT || 0) + dt : 0;
     let fd = 99, fpos = null; for (const l of lights) if (l.heal) { const d = l.p.distanceTo(P.pos); if (d < fd) { fd = d; fpos = l.p; } }
@@ -2189,6 +2214,16 @@ function update(dt) {
       else if ((WX.rainL > 0.4 || (U.uDay.value < 0.25 && P.wetT > 0)) && fd > 5 && aC < 0.6) P.react = 'shiver';
       else if (fd < 3.8 && P.idleT > 1.2) P.react = 'warm';
     }
+    // idle fidgets
+    let fidK = 0, fid = null;
+    if (calm && sp < 0.2 && !P.react && P.idleT > 3 && !mounted) {
+      if (!P.fid) { P.fidT = (P.fidT ?? 4) - dt; if (P.fidT < 0) { const opts = ['roll', 'shift', 'look', 'grip']; if (holding === 'sword') opts.push('rest', 'rest'); const k = opts[Math.floor(Math.random() * opts.length)]; P.fid = { k, t: 0, d: k === 'rest' ? 4 : k === 'look' ? 2.4 : 1.6 }; P.fidT = 4 + Math.random() * 4; } }
+    } else P.fid = null;
+    if (P.fid) { const F = P.fid; F.t += dt; const u = F.t / F.d; if (u >= 1) P.fid = null; else { fid = F.k; fidK = smooth(0, 0.18, u) * (1 - smooth(0.82, 1, u));
+      if (fid === 'roll') { const w = Math.sin(u * TAU * 2); lz -= 0.25 * fidK * Math.max(0, w); rz -= 0.25 * fidK * Math.max(0, -w); tz0 += 0.06 * w * fidK; hx += 0.15 * fidK; }
+      else if (fid === 'look') { P.lookTo = Math.sin(u * TAU) * 1.0; hx -= 0.1 * fidK; }
+      else if (fid === 'grip') { holdZ += Math.sin(u * TAU * 1.5) * 0.7 * fidK; }
+      else if (fid === 'rest') holding = 'sword'; } }
     if (holding === 'torch') { rx = -0.9; ex = -0.6; }
     else if (holding && P.atk < 0 && P.charge < 0 && !mounted) { rx = rx * 0.5 - 0.25; ex = Math.min(ex, -0.5); }
     if (P.swim && !mounted) {
@@ -2196,8 +2231,12 @@ function update(dt) {
       if (sp > 0.4) { const pull = smooth(0, 0.45, st) * (1 - smooth(0.55, 0.95, st)), tuck = smooth(0.35, 0.6, st) * (1 - smooth(0.8, 1, st)); rx = lx = -3.0 + pull * 1.2; rz = 0.15 + pull * 1.2; lz = -rz; ex = lex = -tuck * 1.7; }
       else { const sc = Math.sin(P.ph * 2); rx = lx = -0.5; rz = 1.15 + sc * 0.25; lz = -rz; ex = lex = -0.35; }
     }
-    if (P.block) { rx = -1.35; rz = -0.55; ex = -0.95; hold = Math.PI; holdZ = Math.PI / 2; lx = -1.0; lz = 0.45; lex = -1.25; tx0 += 0.12; dip = 0.05; }
-    if (P.react === 'pant') { tx0 += 0.38; hx -= 0.25; rx = lx = -0.55; ex = lex = -0.35; rz = 0.25; lz = -0.25; K.torso.position.y += Math.sin(time * 9) * 0.012; }
+    if (fid === 'rest') { const k = fidK; rx = lerp(rx, -2.75, k); rz = lerp(rz, 0.45, k); ex = lerp(ex, -1.95, k); hold = lerp(hold, Math.PI * 0.82, k); }
+    if (P.block) { rx = -1.35; rz = -0.55; ex = -0.95; hold = Math.PI; holdZ = Math.PI / 2; lx = -1.0; lz = 0.45; lex = -1.25; tx0 += 0.12; dip = 0.08;
+      const tg = clamp(1 - state.st / 30, 0, 1); rx += 0.4 * tg + Math.sin(time * 31) * 0.035 * tg; ex += 0.3 * tg; lx += 0.3 * tg;   // tired guard sags and shakes
+      if (P.blockHit > 0) { const k = Math.min(1, P.blockHit / 0.25); rx += 0.45 * k; lx += 0.3 * k; tx0 -= 0.2 * k; hx += 0.15 * k; } }
+    if (P.blockHit > 0) P.blockHit -= dt;
+    if (P.react === 'pant') { tx0 += 0.55; hx -= 0.35; rx = lx = -0.75; ex = lex = -0.15; rz = 0.1; lz = -0.1; K.torso.position.y += Math.sin(time * 9) * 0.014; dip = 0.1; }
     else if (P.react === 'shield') { lx = -2.35; lz = 0.65; lex = -1.85; hx += 0.25; }
     else if (P.react === 'shiver') { holding = null; rx = lx = -0.9; rz = -0.75; lz = 0.75; ex = lex = -1.95; tz0 += Math.sin(time * 42) * 0.03; tx0 += 0.08; }
     else if (P.react === 'warm') { holding = null; P.face = angLerp(P.face, Math.atan2(fpos.x - P.pos.x, fpos.z - P.pos.z), Math.min(1, dt * 3)); rx = lx = -1.1; rz = -0.25; lz = 0.25; ex = lex = -0.9 + Math.sin(time * 6) * 0.15; tx0 += 0.1; }
@@ -2207,9 +2246,14 @@ function update(dt) {
       if (mounted) { ty = Math.sin(u * TAU) * 1.3; spinAng = 0; rz = 1.3; }
     } else if (P.atk >= 0 && P.atkTool !== 'place') {
       const u = clamp(P.atk / P.atkDur, 0, 1), SK = SWINGS[P.kind] || SWINGS.slashR;
-      const W = smooth(0, 0.3, u), S = smooth(0.3, 0.55, u), R = smooth(0.72, 1, u);
-      const f = ch => { const [a0, b0, c0] = SK[ch]; return lerp(lerp(lerp(a0, b0, W), c0, S), a0, R); };
+      const hv = P.atkTool === 'axe' || P.atkTool === 'pick';
+      const W = smooth(0, hv ? 0.4 : 0.3, u), S = smooth(hv ? 0.4 : 0.3, hv ? 0.56 : 0.48, u), R = smooth(hv ? 0.78 : 0.72, 1, u);
+      const ft = smooth(hv ? 0.5 : 0.42, hv ? 0.64 : 0.56, u) * (1 - smooth(hv ? 0.66 : 0.58, hv ? 0.85 : 0.8, u));   // follow-through carries past the strike
+      const pre = Math.sin(Math.PI * smooth(0, hv ? 0.4 : 0.3, u)) * (1 - S);                                          // a little extra coil at the top of the wind-up
+      const f = ch => { const [a0, b0, c0] = SK[ch]; return lerp(lerp(lerp(a0, b0, W) + (b0 - a0) * 0.15 * pre, c0, S) + (c0 - b0) * 0.16 * ft, a0, R); };
       rx = f('rx'); rz = f('rz'); ex = f('ex'); ty = f('ty'); tx = f('tx');
+      atkK = Math.min(1, W * 1.6) * (1 - R) * (hv ? 1.3 : 1); ty0 += ty * 0.25 * (1 - R);
+      if (mounted) { const lean = Math.sin(Math.PI * u); tz0 += 0.35 * lean; ty += 0.2 * lean; }
       hold = lerp(Math.PI / 2, Math.PI, Math.min(1, W * 2) * (1 - R)); holdZ = (SK.hz || 0) * (1 - R);
       if (SK.two) { lx = rx; lex = ex; rz = -0.3; lz = 0.3; }
       if (SK.dip) dip = SK.dip * S * (1 - R);
@@ -2221,17 +2265,35 @@ function update(dt) {
     K.hold.rotation.set(hold, 0, -holdZ);
     if (P.stuck > 0) { ty += Math.sin(time * 35) * 0.07; tx -= 0.12; }
     if (P.recoil > 0) { const r = P.recoil / 0.22; rx -= 1.0 * r; lx -= 1.0 * r; tx -= 0.25 * r; P.recoil -= dt; }
-    const fl = Math.max(0, P.flinch / 0.3);
-    K.torso.rotation.set(tx + tx0 + (mounted ? 0.05 : 0) - 0.45 * fl, ty + ty0, tz0);
+    if (P.impact > 0) { const r = P.impact / 0.14; rx += 0.25 * r; ex -= 0.2 * r; tx -= 0.08 * r; P.impact -= dt; }
+    if (P.parryA > 0) { const k = Math.sin(Math.PI * (1 - P.parryA / 0.3)); rz += 1.0 * k; ty -= 0.55 * k; rx -= 0.3 * k; P.parryA -= dt; }
+    const fl = Math.max(0, P.flinch / 0.3), hF = P.hitF ?? -1, hR = P.hitR ?? 0;
+    K.torso.rotation.set(tx + tx0 + (mounted ? 0.05 : 0) + 0.45 * fl * hF + br * brA * 1.5, ty + ty0, tz0 - 0.35 * fl * hR);
     P.look = lerp(P.look, P.lookTo, Math.min(1, 4 * dt));
-    K.head.rotation.set(0.2 * fl + hx, -ty * 0.4 - ty0 * 0.6 + P.look, 0);
+    K.head.rotation.set(-0.3 * fl * hF + hx, -ty * 0.4 - ty0 * 0.6 + P.look, hz - 0.3 * fl * hR);
     if (dip) { K.hips.position.y -= dip; K.legs.forEach(L => { L.hp.rotation.x -= dip * 3; L.kn.rotation.x += dip * 6; }); }
     if (!mounted && !MA) K.root.rotation.set(0, P.face + spinAng, 0);
+    if (!mounted && !MA && !P.swim) {
+      const [Lr, Ll] = K.legs;
+      if (atkK > 0) { Ll.hp.rotation.x -= 0.35 * atkK; Lr.hp.rotation.x += 0.3 * atkK; Ll.kn.rotation.x += 0.3 * atkK; Lr.kn.rotation.x += 0.15 * atkK; K.hips.position.y -= 0.035 * atkK; K.hips.rotation.y -= 0.2 * atkK; }
+      if (P.block) { Ll.hp.rotation.x -= 0.3; Lr.hp.rotation.x += 0.35; Lr.hp.rotation.z -= 0.12; Ll.hp.rotation.z += 0.12; K.hips.rotation.y -= 0.35; K.torso.rotation.y += 0.25; }
+      if (fl > 0) { const L = hF < 0 ? Lr : Ll; L.hp.rotation.x += 0.5 * fl * -hF; L.kn.rotation.x += 0.3 * fl; }
+      if (fid === 'shift') { K.hips.position.x += 0.045 * fidK; K.hips.rotation.z -= 0.06 * fidK; Ll.kn.rotation.x += 0.22 * fidK; Ll.hp.rotation.x -= 0.08 * fidK; }
+      if (P.land > 0) { const k = P.land / 0.2; K.hips.position.y -= 0.2 * k; K.legs.forEach(L => { L.hp.rotation.x -= 0.4 * k; L.kn.rotation.x += 0.8 * k; }); K.torso.rotation.x += 0.25 * k; P.land -= dt; }
+      if (P.side > 0) { const u = 1 - P.side / 0.26, k = Math.sin(Math.PI * u); K.root.position.y += k * 0.12; Lr.hp.rotation.z -= 0.25 * k; Ll.hp.rotation.z += 0.25 * k; Lr.kn.rotation.x += 0.3 * k; Ll.kn.rotation.x += 0.3 * k; }
+    }
     // dodge roll pose
     if (P.roll > 0) {
       const u = 1 - P.roll / 0.42; K.hips.rotation.set(smooth(0, 1, u) * TAU, 0, 0); K.hips.position.y = 0.95 - Math.sin(u * Math.PI) * 0.5;
       K.legs.forEach(L => { L.hp.rotation.set(-1.7, 0, 0); L.kn.rotation.x = 2.1; });
       aL.sh.rotation.set(-1.3, 0, -0.2); aL.el.rotation.x = -1.6; aR.sh.rotation.set(-1.3, 0, 0.2); aR.el.rotation.x = -1.6; K.torso.rotation.set(0.5, 0, 0);
+    }
+    if (P.down > 0 && !mounted) {
+      const u = 1 - P.down / 1.3, fk = smooth(0, 0.14, u) * (1 - smooth(0.5, 0.82, u)), ck = Math.sin(Math.PI * smooth(0.45, 1, u));
+      K.hips.rotation.set(-1.45 * fk, 0, 0); K.hips.position.y = 0.95 - 0.72 * fk - 0.32 * ck;
+      K.legs.forEach((L, i) => { L.hp.rotation.set(0.15 * fk - 1.3 * ck, 0, (i ? 1 : -1) * 0.15 * fk); L.kn.rotation.x = 0.35 * fk + 1.9 * ck; });
+      aR.sh.rotation.set(-0.3 + 0.9 * ck, 0, 0.5 * fk); aR.el.rotation.x = -0.4; aL.sh.rotation.set(-0.2 - 1.2 * fk, 0, -0.6 * fk); aL.el.rotation.x = -0.5;
+      K.torso.rotation.set(0.35 * ck - 0.2 * fk, 0, 0); K.head.rotation.set(0.25 * fk, 0, 0); snap = false;
     }
     // mount / dismount sequence
     if (MA) {
@@ -2264,7 +2326,7 @@ function update(dt) {
       if (!mounted && !P.swim && !MA && sp < 1.8 && Math.abs(dF) > 0.12 && !(P.pivot > 0) && P.roll <= 0) { P.pivot = 0.24; P.pivotLeg = dF > 0 ? 0 : 1; }
       if (P.pivot > 0) { P.pivot -= dt; const pu = Math.sin((1 - Math.max(0, P.pivot) / 0.24) * Math.PI); const L = K.legs[P.pivotLeg]; L.hp.rotation.x -= 0.45 * pu; L.kn.rotation.x += 0.9 * pu; K.hips.position.y -= 0.02 * pu; if (P.pivot <= 0) footFX(P.pos.x, P.pos.z, P.face, false, true); } }
     // feet planted on slopes (two-bone IK)
-    if (!mounted && !P.mountAnim && P.roll <= 0 && !P.swim) {
+    if (!mounted && !P.mountAnim && P.roll <= 0 && !P.swim && !(P.down > 0)) {
       const d = K.legs.map(L => { L.boot.getWorldPosition(_hw); return clamp(getH(_hw.x, _hw.z) - P.pos.y, -0.45, 0.45); });
       const lower = Math.max(0, -Math.min(d[0], d[1], 0));
       K.hips.position.y -= lower;
@@ -2276,7 +2338,7 @@ function update(dt) {
     const T = clamp(0.12 + csp * 0.075 - fa * 0.025 + (mounted ? 0.35 : 0) + (P.roll > 0 ? 0.8 : 0) + (P.swim && !mounted && Math.hypot(P.vel.x, P.vel.z) > 0.4 ? 1.0 : 0), -0.25, 1.6);
     const fk = Math.min(1, csp / 5);
     CAPE.step(dt, K, mounted, { hf: HS.face, gust, inWater: P.swim || getH(P.pos.x, P.pos.z) < 0, ground: getH });
-    K.plume[0].rotation.x = springs.plume[0].step(clamp(0.05 + csp * 0.035 - fa * 0.012, -0.3, 0.6), dt);
+    K.plume[0].rotation.x = springs.plume[0].step(clamp(0.05 + csp * 0.035 - fa * 0.012 + P.bump * 0.12, -0.3, 0.7), dt);
     K.plume[1].rotation.x = springs.plume[1].step(clamp(csp * 0.03, 0, 0.4), dt) + Math.sin(time * 14) * 0.06 * fk;
     for (const k in K.tools) K.tools[k].visible = k === holding;
     K.tf.scale.set(0.07, 0.24 + Math.sin(time * 23) * 0.04, 0.07);
@@ -2477,7 +2539,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); refreshUI(); applySettings(); reveal();
   $('load').textContent = 'A knight, a horse, and a world to wander.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));

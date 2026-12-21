@@ -52,3 +52,9 @@ python3 -m http.server 8000
 - Pause menu with volume, graphics quality (lighter default on phones), calm mode, movable touch buttons, an explorable map and photo mode
 - Generative music that follows time of day, weather and combat; reverb that changes with surroundings
 - Autosave to the browser's local storage
+
+
+### Combat moves
+- Sword combos are four hits long.
+- Sidestep: press Roll while blocking or locked on and moving sideways.
+- Heavy hits can knock you down; you get up after a moment.
