@@ -66,6 +66,10 @@ python3 -m http.server 8000
 - Quests: *Mend the Sails* at Sevenfold Mill and *Clear the Road* at the Toll of Seven.
 - Upgrades: Chitin blade → Sunforged blade (needs the Ember Core), and Scarab-plate armour.
 
+### Enemies
+- Slimes and scarabs, plus bone archers (keep their distance and shoot; block to deflect arrows), mossback brutes (slow ground slams) and night wraiths (afraid of torchlight).
+- Boss: the Drowned Warden at the Drowned Chapel guards the chapel's sealed chest.
+
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
 - Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.

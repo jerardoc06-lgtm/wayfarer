@@ -56,6 +56,7 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
   <div id="prompt" class="pn"></div>
   <div id="bar" class="pn"></div>
   <div id="hurt"></div>
+  <div id="bossBar" hidden style="position:absolute;top:calc(16% + 58px);left:50%;transform:translateX(-50%);width:min(70vw,420px);text-align:center;pointer-events:none;text-shadow:1px 1px 0 #000"><div id="bossName" style="font:600 15px Georgia,serif;color:#ffd9a0;letter-spacing:1px"></div><div style="height:9px;margin-top:3px;background:#120c0c;border:2px solid #000;box-shadow:inset 0 0 0 1px #7a5536"><div id="bossFill" style="height:100%;width:100%;background:linear-gradient(#ff8c6a 25%,#c23a30 25% 75%,#7c1c22 75%)"></div></div></div>
 </div>
 
 <style>
@@ -1287,12 +1288,13 @@ function loot(c) {
 }
 function nearInteract() {   // the closest thing the use button would act on
   if (state.mounted || P.sleeping) return null;
-  for (const c of CHESTS) if (!c.open && c.g.visible && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 1.9) return { kind: 'chest', c };
+  for (const c of CHESTS) if (!c.open && c.g.visible && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 1.9) return c.relic === 'heart' && !state.bossDown ? { kind: 'sealed', c } : { kind: 'chest', c };
   const qs = QUEST.get('sails'); if (qs.st === 1 && Math.hypot(1 - P.pos.x, -40.6 - P.pos.z) < 2.6) return { kind: 'sails' };
   const qt = QUEST.get('toll'); if (qt.st === 2 && Math.hypot(roadX(-21) - P.pos.x, -19 - P.pos.z) < 4) return { kind: 'toll' };
   return null;
 }
 function doInteract(it) {
+  if (it.kind === 'sealed') { toast('Sealed by the tide — defeat the Drowned Warden'); return; }
   if (it.kind === 'chest') loot(it.c);
   else if (it.kind === 'sails') { if (state.inv.wood < 10 || state.inv.stone < 4) { toast(`The miller asked for 10 wood and 4 stone (you have ${state.inv.wood} and ${state.inv.stone})`); return; }
     state.inv.wood -= 10; state.inv.stone -= 4; QUEST.get('sails').st = 3; CHESTS.find(c => c.relic === 'charm').g.visible = true; millRPM = 2.4; SFX.place(P.pos); toast('Quest complete: the sails are mended'); refreshUI(); if (!TEST) saveGame(); }
@@ -2429,6 +2431,86 @@ function buildScarab() {
   const legs = []; for (const sd of [-1, 1]) for (const z of [0.38, 0.05, -0.28]) { const l = piv(body, sd * 0.3, -0.04, z); l.rotation.z = sd * 1.15; M(CAP(0.03, 0.34), dark, l, [0, -0.2, 0]); legs.push(l); }
   return { root, body, legs, mats: [shell, dark], type: 'scarab', hp: 5, r: 0.55, speed: 4.6, dmg: 16 };
 }
+function buildArcher() {   // a bone archer: keeps its distance and looses arrows
+  const root = new THREE.Group(), body = piv(root, 0, 1.0, 0); body.scale.setScalar(1.12); const bone = toon('#f0e8d2'), dark = toon('#3a3029'), cloth = toon('#5b2f2a');
+  M(SPH, bone, body, [0, 0.28, 0], [0.17, 0.2, 0.12]); for (let i = 0; i < 3; i++) M(BOX, bone, body, [0, 0.14 + i * 0.09, 0.02], [0.3, 0.03, 0.18]);
+  M(BOX, cloth, body, [0, -0.02, 0], [0.3, 0.2, 0.2]);
+  const head = piv(body, 0, 0.55, 0); M(SPH, bone, head, [0, 0, 0], [0.15, 0.16, 0.16]); for (const sd of [-1, 1]) M(SPH_L, mats.eyeR, head, [sd * 0.06, 0.01, 0.13], 0.03); M(BOX, dark, head, [0, -0.1, 0.1], [0.12, 0.04, 0.05]);
+  M(CONE, cloth, head, [0, 0.12, -0.02], [0.2, 0.22, 0.2]);   // ragged hood
+  const arms = []; for (const sd of [-1, 1]) { const a = piv(body, sd * 0.21, 0.38, 0); M(CAP(0.06, 0.4), bone, a, [0, -0.22, 0]); arms.push(a); }
+  const bow = piv(arms[1], 0, -0.45, 0.05); M(new THREE.TorusGeometry(0.42, 0.025, 4, 12, Math.PI), mats.woodD, bow, [0, 0, 0], 1, [0, Math.PI / 2, Math.PI / 2]);
+  const legs = []; for (const sd of [-1, 1]) { const l = piv(body, sd * 0.11, -0.1, 0); M(CAP(0.07, 0.62), bone, l, [0, -0.4, 0]); M(BOX, dark, l, [0, -0.8, 0.05], [0.1, 0.06, 0.18]); legs.push(l); }
+  return { root, body, head, arms, legs, mats: [bone, cloth], type: 'archer', hp: 3, r: 0.4, speed: 2.8, dmg: 10 };
+}
+function buildBrute() {   // a mossback: a slow walking heap of stone that slams the ground
+  const root = new THREE.Group(), body = piv(root, 0, 1.05, 0); const stone = toon('#7f7a70'), moss = toon('#5c7d3a'), dark = toon('#3d3a35');
+  M(SPH, stone, body, [0, 0.25, 0], [0.75, 0.62, 0.6]); M(SPH, moss, body, [0, 0.72, -0.15], [0.62, 0.25, 0.5]); M(SPH_L, stone, body, [0.35, 0.55, 0.2], [0.3, 0.26, 0.28]); M(SPH_L, stone, body, [-0.38, 0.45, 0.25], [0.28, 0.25, 0.26]);
+  const head = piv(body, 0, 0.55, 0.55); M(SPH, dark, head, [0, 0, 0], [0.3, 0.24, 0.26]); for (const sd of [-1, 1]) M(SPH_L, toon('#ffb347', { emissive: '#ff8a20' }), head, [sd * 0.12, 0.03, 0.22], 0.05);
+  const arms = []; for (const sd of [-1, 1]) { const a = piv(body, sd * 0.82, 0.45, 0.1); M(SPH, stone, a, [0, -0.35, 0], [0.26, 0.42, 0.26]); M(SPH, dark, a, [0, -0.85, 0.05], [0.32, 0.3, 0.32]); arms.push(a); }
+  const legs = []; for (const sd of [-1, 1]) { const l = piv(body, sd * 0.4, -0.3, 0); M(SPH, stone, l, [0, -0.38, 0], [0.24, 0.42, 0.26]); legs.push(l); }
+  return { root, body, head, arms, legs, mats: [stone, moss], type: 'brute', hp: 12, r: 0.9, speed: 2.1, dmg: 20 };
+}
+function buildWraith() {   // a night wraith: half there, flinches from torchlight
+  const root = new THREE.Group(), body = piv(root, 0, 0.9, 0);
+  const veil = toon('#bfe9ff', { emissive: '#3aa6d8', fColor: 'if (hB4(gl_FragCoord.xy + vec2(floor(uTime*8.0), 0.0)) > 0.62) discard;' }), core = toon('#e9fbff', { emissive: '#7fd8ff' });
+  M(CONE, veil, body, [0, -0.15, 0], [0.42, 1.1, 0.42], [Math.PI, 0, 0]); M(SPH, veil, body, [0, 0.45, 0], [0.32, 0.36, 0.3]);
+  for (const sd of [-1, 1]) M(SPH_L, mats.black, body, [sd * 0.11, 0.5, 0.25], [0.06, 0.08, 0.03]);
+  const arms = []; for (const sd of [-1, 1]) { const a = piv(body, sd * 0.32, 0.25, 0.05); M(CONE, veil, a, [0, -0.3, 0], [0.09, 0.6, 0.09], [Math.PI, 0, 0]); arms.push(a); }
+  M(SPH_L, core, body, [0, 0.2, 0.05], 0.09);
+  return { root, body, arms, legs: [], mats: [veil, core], type: 'wraith', hp: 4, r: 0.45, speed: 3.6, dmg: 12 };
+}
+function buildWarden() {   // the Drowned Warden: a rusted giant knight guarding the chapel
+  const root = new THREE.Group(), body = piv(root, 0, 1.7, 0); const rust = toon('#7a5a44', { metal: 0.8 }), sea = toon('#3f6f6a', { metal: 0.5 }), dark = toon('#2a2524');
+  M(SPH, rust, body, [0, 0.3, 0], [0.6, 0.72, 0.46]); M(SPH, sea, body, [0.2, 0.6, 0.25], [0.3, 0.22, 0.2]); M(BOX, dark, body, [0, -0.35, 0], [0.8, 0.4, 0.5]);
+  for (const sd of [-1, 1]) { M(SPH, rust, body, [sd * 0.68, 0.8, 0], [0.36, 0.28, 0.36]); M(SPH_L, sea, body, [sd * 0.7, 0.95, 0.1], [0.14, 0.1, 0.12]); }
+  const head = piv(body, 0, 1.15, 0.05); M(CYL, rust, head, [0, 0.12, 0], [0.3, 0.5, 0.32]); M(BOX, mats.black, head, [0, 0.15, 0.28], [0.42, 0.06, 0.1]);
+  for (const sd of [-1, 1]) M(SPH_L, toon('#7affd8', { emissive: '#30e0b0' }), head, [sd * 0.1, 0.15, 0.3], 0.045);
+  M(CONE, sea, head, [0, 0.5, 0], [0.12, 0.35, 0.12]);
+  const arms = []; for (const sd of [-1, 1]) { const a = piv(body, sd * 0.82, 0.7, 0); M(CAP(0.17, 0.7), rust, a, [0, -0.45, 0]); M(SPH, dark, a, [0, -0.95, 0], 0.22); arms.push(a); }
+  const wpn = piv(arms[0], 0, -1.0, 0.1); M(CYL, mats.woodD, wpn, [0, 0, 0.8], [0.06, 2.6, 0.06], [Math.PI / 2, 0, 0]);
+  for (const x of [-0.22, 0, 0.22]) M(CONE, sea, wpn, [x, 0, 2.2], [0.06, 0.45, 0.06], [Math.PI / 2, 0, 0]); M(BOX, sea, wpn, [0, 0, 1.98], [0.52, 0.08, 0.08]);
+  const legs = []; for (const sd of [-1, 1]) { const l = piv(body, sd * 0.32, -0.5, 0); M(CAP(0.2, 0.75), rust, l, [0, -0.55, 0]); M(BOX, dark, l, [0, -1.15, 0.1], [0.3, 0.16, 0.45]); legs.push(l); }
+  return { root, body, head, arms, legs, mats: [rust, sea], type: 'warden', hp: 40, r: 1.1, speed: 2.6, dmg: 22, boss: true };
+}
+function setupEnemy(e, x, h, z) {
+  Object.assign(e, { pos: new V3(x, h, z), face: Math.random() * 6.28, kb: new V3(), hitT: 0, atkCd: 1, hopT: Math.random(), air: 0, squash: 0, wander: Math.random() * 6.28, wT: 0, spawnT: 0.6, maxhp: e.hp, stag: 0, stagMax: 1, windup: 0, strike: 0, lift: 0, vy: 0, dying: 0, fin: false });
+  if (!e.boss) { e.pips = new THREE.Group(); e.pips.position.y = { slime: 1.15, scarab: 0.95, archer: 1.95, brute: 2.6, wraith: 1.95 }[e.type]; e.root.add(e.pips); const pw = e.maxhp > 8 ? 0.09 : 0.14; for (let i = 0; i < e.maxhp; i++) { const m = new THREE.Mesh(BOX, PIP_ON); m.scale.set(pw * 0.8, 0.05, 0.05); m.position.x = (i - (e.maxhp - 1) / 2) * pw; e.pips.add(m); } e.pips.visible = false; }
+  e.showHp = 0; e.slot = (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random()); e.circle = e.type === 'scarab' ? 1 + Math.random() : 0; e.retreat = 0;
+  e.root.rotation.order = 'YXZ'; e.root.position.copy(e.pos); e.root.traverse(o => o.layers.enable(4)); if (e.type !== 'wraith') mergeStatic(e.root); scene.add(e.root); enemies.push(e);
+}
+// ---- arrows loosed by archers
+const ARROWS = [], arrowG = mergeGeometries([prep(new THREE.CylinderGeometry(0.015, 0.015, 0.7, 4)).rotateX(Math.PI / 2), prep(new THREE.ConeGeometry(0.04, 0.12, 4)).rotateX(Math.PI / 2).translate(0, 0, 0.4), prep(new THREE.BoxGeometry(0.1, 0.005, 0.12)).translate(0, 0, -0.32)]);
+function fireArrow(e, target) {
+  const from = e.pos.clone().add(new V3(0, 1.35, 0)).addScaledVector(fwd(e.face), 0.4), aim = target.clone().add(new V3(0, 1.0, 0));
+  const flight = from.distanceTo(aim) / 15; aim.addScaledVector(state.mounted ? fwd(HS.face).multiplyScalar(HS.speed) : P.vel, flight * 0.6);   // lead the target a little
+  const v = aim.sub(from).normalize().multiplyScalar(15); v.y += 9.8 * flight * 0.5;
+  const m = new THREE.Mesh(arrowG, mats.woodD); m.position.copy(from); m.castShadow = true; scene.add(m);
+  ARROWS.push({ m, v, life: 2.2, src: e, stuck: 0 }); SFX.smp('arrow_flyby_3', from, 0.4, 1.1);
+}
+function updateArrows(dt) {
+  for (let i = ARROWS.length - 1; i >= 0; i--) { const a = ARROWS[i];
+    if (a.stuck > 0) { a.stuck -= dt; if (a.stuck <= 0) { scene.remove(a.m); ARROWS.splice(i, 1); } continue; }
+    a.v.y -= 9.8 * dt; a.m.position.addScaledVector(a.v, dt); a.m.lookAt(a.m.position.clone().add(a.v)); a.life -= dt;
+    const p = a.m.position, tgt = state.mounted ? HS.pos : P.pos, dx = p.x - tgt.x, dz = p.z - tgt.z, dy = p.y - (tgt.y + 1.0);
+    if (dx * dx + dz * dz < (state.mounted ? 0.9 : 0.36) && Math.abs(dy) < 1.0 && !P.dead) {
+      const dir = a.v.clone().setY(0).normalize();
+      if (P.block && fwd(P.face).dot(dir.clone().negate()) > 0.15) { SFX.clang(false); SFX.smp('arrow_hit_stone_1', p, 0.5, 1.3); floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Deflected', '#d8dde4'); burst(p.x, p.y, p.z, 8, [1, 1, 0.9], 3, 2, 0.25); a.v.set(-a.v.x * 0.3, 3, -a.v.z * 0.3); a.life = 0.6; continue; }
+      if (P.iframe > 0) continue;
+      hurtPlayer(a.src.dmg || 10, dir, { kb: new V3(), dmg: 10, stag: 0, mats: [], pos: a.src.pos }); scene.remove(a.m); ARROWS.splice(i, 1); continue; }
+    if (p.y < getH(p.x, p.z) + 0.05 || a.life <= 0) { if (p.y < getH(p.x, p.z) + 0.3) { SFX.smp('arrow_hit_stone_1', p, 0.3); a.stuck = 4; } else { scene.remove(a.m); ARROWS.splice(i, 1); } }
+  }
+}
+// ---- the Drowned Warden
+const BOSS = { e: null, cd: 0, summonT: 0 };
+function updateBoss(dt) {
+  const chapel = greenSites[3], d = Math.hypot(P.pos.x - chapel[0], P.pos.z - chapel[1]);
+  if (!BOSS.e && !state.bossDown && d < 16 && !P.dead) {
+    const e = buildWarden(); setupEnemy(e, chapel[0], getH(chapel[0], chapel[1]), chapel[1] - 4); e.spawnT = 1.2; BOSS.e = e; BOSS.summonT = 6;
+    $('bossName').textContent = 'The Drowned Warden'; $('bossBar').hidden = false; SFX.thunder(true); shake = 0.5; toast('The Warden rises from the nave');
+  }
+  if (BOSS.e) { const e = BOSS.e; $('bossFill').style.width = Math.max(0, e.hp / e.maxhp * 100) + '%';
+    if (e.dead || d > 40) { if (!e.dead) { e.dead = true; scene.remove(e.root); } BOSS.e = null; $('bossBar').hidden = true; } }
+}
 function spawnEnemy() {
   const night = U.uDay.value < 0.4; const maxE = night ? 10 : 6; if (enemies.length >= maxE) return;
   const base = state.mounted ? HS.pos : P.pos;
@@ -2437,18 +2519,23 @@ function spawnEnemy() {
     if (Math.abs(x) > 160 || Math.abs(z) > 140) continue; const h = getH(x, z); if (h < 0.2) continue;
     if (lights.some(l => l.heal && Math.hypot(l.p.x - x, l.p.z - z) < 14)) continue;
     const des = sampleArr(DES, x, z), g = sampleArr(GRS, x, z);
-    let e = null; if (des > 0.5) e = buildScarab(); else if (g > 0.3 || night) e = buildSlime(); if (!e) continue;
-    Object.assign(e, { pos: new V3(x, h, z), face: Math.random() * 6.28, kb: new V3(), hitT: 0, atkCd: 1, hopT: Math.random(), air: 0, squash: 0, wander: Math.random() * 6.28, wT: 0, spawnT: 0.6, maxhp: e.hp, stag: 0, stagMax: 1, windup: 0, strike: 0, lift: 0, vy: 0, dying: 0, fin: false });
-    e.pips = new THREE.Group(); e.pips.position.y = e.type === 'slime' ? 1.15 : 0.95; e.root.add(e.pips); for (let i = 0; i < e.maxhp; i++) { const m = new THREE.Mesh(BOX, PIP_ON); m.scale.set(0.11, 0.05, 0.05); m.position.x = (i - (e.maxhp - 1) / 2) * 0.14; e.pips.add(m); } e.pips.visible = false; e.showHp = 0;
-    e.slot = (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random()); e.circle = e.type === 'scarab' ? 1 + Math.random() : 0; e.retreat = 0;
-    e.root.rotation.order = 'YXZ'; e.root.position.copy(e.pos); e.root.traverse(o => o.layers.enable(4)); mergeStatic(e.root); scene.add(e.root); enemies.push(e); burst(x, h + 0.3, z, 12, des > 0.5 ? [0.85, 0.6, 0.38] : [0.5, 0.8, 0.35], 2, 2, 0.6);
+    const r0 = Math.random(), bruteUp = enemies.some(o => o.type === 'brute' && !o.dead), forest = trees.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < 64);
+    let e = null;
+    if (des > 0.5) e = night && r0 < 0.25 ? buildArcher() : buildScarab();
+    else if (night && r0 < 0.3) e = buildWraith();
+    else if (r0 < 0.18 && (g > 0.3 || night)) e = buildArcher();
+    else if (r0 < 0.26 && forest && !bruteUp) e = buildBrute();
+    else if (g > 0.3 || night) e = buildSlime();
+    if (!e) continue;
+    setupEnemy(e, x, h, z); burst(x, h + 0.3, z, 12, des > 0.5 ? [0.85, 0.6, 0.38] : [0.5, 0.8, 0.35], 2, 2, 0.6);
     return;
   }
 }
 function hurtEnemy(e, dmg, dirv, fin) {
   e.showHp = 4; if (!e.retreated && e.hp - dmg > 0 && e.hp - dmg <= e.maxhp * 0.34) { e.retreat = 2.2; e.retreated = true; }
   e.hp -= dmg; e.hitT = 0.1; e.stag = fin ? 0.75 : 0.38; e.stagMax = e.stag; e.fin = fin; e.windup = 0; e.strike = 0; e.air = 0;
-  e.kb.copy(dirv).setY(0).normalize().multiplyScalar(fin ? 13 : 7); if (fin) e.vy = 5.5;
+  const heavy = e.type === 'brute' || e.boss; if (heavy) { e.stag *= 0.4; if (!fin) e.windup = e.windup; }
+  e.kb.copy(dirv).setY(0).normalize().multiplyScalar((fin ? 13 : 7) * (heavy ? 0.25 : 1)); if (fin && !heavy) e.vy = 5.5;
   for (const m of e.mats) m.emissive.setRGB(0.95, 0.92, 0.85);
   floatText(e.pos.clone().setY(e.pos.y + 1.4), fin ? dmg + '!' : String(dmg), fin ? '#ffd25a' : '#fff3c4', fin);
   burst(e.pos.x, e.pos.y + 0.5, e.pos.z, fin ? 18 : 10, e.type === 'slime' ? [0.55, 0.9, 0.35] : [0.4, 0.55, 0.95], 3, 3, 0.5);
@@ -2456,13 +2543,21 @@ function hurtEnemy(e, dmg, dirv, fin) {
   SFX.hit(e.type, e.pos, fin); if (e.type === 'scarab' && P.atkTool !== 'axe' && P.atkTool !== 'pick') SFX.smp('sword_hit_armour_2', e.pos, fin ? 0.6 : 0.42, fin ? 0.9 : 1.05);
   if (e.hp <= 0) { e.dying = 0.14; hitStop = Math.max(hitStop, 0.09); }
 }
+function resetGlow(e) { for (const m of e.mats) m.emissive.setRGB(0, 0, 0); if (e.type === 'wraith') { e.mats[0].emissive.set('#3aa6d8'); e.mats[1].emissive.set('#7fd8ff'); } }
+const TS = { k: 1, t: 0 };
+function slowMo(k, secs) { if (settings.calm) return; TS.k = Math.min(TS.k, k); TS.t = Math.max(TS.t, secs); }
 function killEnemy(e) {
   e.dead = true; scene.remove(e.root); e.mats.forEach(m => m.dispose());
   const y = e.pos.y + e.lift + 0.4;
   burst(e.pos.x, y, e.pos.z, 34, e.type === 'slime' ? [0.45, 0.85, 0.3] : [0.25, 0.32, 0.55], 4, 4, 0.9, 1);
   burst(e.pos.x, y, e.pos.z, 12, [1, 1, 1], 2, 3, 0.4);
-  SFX.kill(e.type, e.pos); QUEST.onKill(e);
-  const n = 1 + (Math.random() < 0.4 ? 1 : 0); gain(e.type === 'slime' ? 'gel' : 'chitin', n, e.pos.clone().setY(e.pos.y + 1.2));
+  SFX.kill(e.type === 'slime' || e.type === 'wraith' ? 'slime' : 'scarab', e.pos); QUEST.onKill(e);
+  const at = e.pos.clone().setY(e.pos.y + 1.2), n = 1 + (Math.random() < 0.4 ? 1 : 0);
+  if (e.type === 'warden') { state.bossDown = 1; gain('chitin', 5, at); gain('gel', 5, at.clone().setY(at.y + 0.5)); slowMo(0.22, 1.4); $('bossBar').hidden = true; BOSS.e = null;
+    $('discovery').textContent = 'The Drowned Warden falls'; $('discoveryNote').textContent = 'The chapel’s seal is broken'; $('discoveryBox').hidden = false; discoveryTime = 5; if (!TEST) saveGame(); return; }
+  if (Math.random() < 0.35 || e.type === 'brute') slowMo(0.35, 0.3);
+  if (e.type === 'archer') gain('wood', n, at); else if (e.type === 'brute') { gain('stone', 3, at); gain('chitin', 1, at.clone().setY(at.y + 0.4)); } else if (e.type === 'wraith') gain('gel', n, at);
+  else gain(e.type === 'slime' ? 'gel' : 'chitin', n, at);
 }
 function updateEnemies(dt) {
   const target = state.mounted ? HS.pos : P.pos; let attackers = 0;
@@ -2471,23 +2566,33 @@ function updateEnemies(dt) {
     if (e.dead) continue;
     if (e.dying > 0) { e.dying -= dt; const k = 1 + (0.14 - e.dying) * 2.6; e.root.scale.set(k, 1.1 / k, k); if (e.dying <= 0) killEnemy(e); continue; }
     if (e.spawnT > 0) { e.spawnT -= dt; e.root.scale.setScalar(1 - Math.max(0, e.spawnT) / 0.6 * 0.8); } else e.root.scale.setScalar(1);
-    if (e.hitT > 0) { e.hitT -= dt; if (e.hitT <= 0) for (const m of e.mats) m.emissive.setRGB(0, 0, 0); }
+    if (e.hitT > 0) { e.hitT -= dt; if (e.hitT <= 0) resetGlow(e); }
     e.atkCd -= dt; if (e.stag > 0) e.stag -= dt; if (e.strike > 0) e.strike -= dt;
     const to = target.clone().sub(e.pos); to.y = 0; const dist = to.length();
-    const chase = !P.dead && dist < (e.type === 'slime' ? 11 : 14);
+    const chase = !P.dead && dist < ({ slime: 11, scarab: 14, archer: 17, brute: 12, wraith: 15, warden: 26 }[e.type]);
+    if (e.type === 'wraith' && U.uDay.value > 0.45 && !e.dying) { e.dying = 0.14; burst(e.pos.x, e.pos.y + 1, e.pos.z, 16, [0.7, 0.9, 1], 1.5, 2, 0.8); continue; }   // gone with the dawn
+    if (e.type === 'warden' && !e.dying && e.hp < e.maxhp * 0.5 && (BOSS.summonT -= dt) < 0) { BOSS.summonT = 14; for (let k = 0; k < 2; k++) { const s2 = buildSlime(), a = Math.random() * TAU; setupEnemy(s2, e.pos.x + Math.cos(a) * 3, getH(e.pos.x + Math.cos(a) * 3, e.pos.z + Math.sin(a) * 3), e.pos.z + Math.sin(a) * 3); } toast('The Warden calls the tide'); }
     // telegraphed attack
     if (e.windup > 0) {
       // Commit the final part of the windup so a sidestep can evade the lunge.
       if (e.windup > 0.16 && dist > 0.001) e.aim = Math.atan2(to.x, to.z);
       e.windup -= dt;
-      const pul = 0.22 + 0.78 * smooth(0, 0.42, 0.42 - e.windup); if (e.hitT <= 0) for (const m of e.mats) m.emissive.setRGB(0.45 * pul, 0.06 * pul, 0);
-      if (e.windup <= 0) { for (const m of e.mats) m.emissive.setRGB(0, 0, 0); e.kb.set(Math.sin(e.aim), 0, Math.cos(e.aim)).multiplyScalar(e.type === 'slime' ? 8 : 10); if (e.type === 'slime') e.vy = 4; e.strike = 0.28; e.struck = false; e.atkCd = 1.3; }
-    } else if (chase && dist < e.r + 1.1 && e.atkCd <= 0 && e.stag <= 0 && e.lift <= 0 && !(e.circle > 0) && !(e.retreat > 0) && attackers < 2) {
+      const pul = 0.22 + 0.78 * smooth(0, e.wind0 || 0.42, (e.wind0 || 0.42) - e.windup); if (e.hitT <= 0) for (const m of e.mats) m.emissive.setRGB(0.45 * pul, 0.06 * pul, 0);
+      if (e.windup <= 0) { resetGlow(e);
+        if (e.type === 'archer') { fireArrow(e, target); e.atkCd = 2.0 + Math.random() * 1.2; }
+        else if (e.type === 'brute' || (e.type === 'warden' && e.move === 'slam')) {   // ground slam: hits everything nearby, no matter the facing
+          const R = e.type === 'brute' ? 2.6 : 3.4; shake = Math.max(shake, 0.45); burst(e.pos.x + Math.sin(e.aim) * 1.2, e.pos.y + 0.1, e.pos.z + Math.cos(e.aim) * 1.2, 26, [0.75, 0.68, 0.55], 4, 3, 0.7); SFX.crash(e.pos); rumble(200, 0.6, 0.4);
+          if (dist < R && !P.dead) hurtPlayer(e.dmg, to.clone().normalize(), e); e.atkCd = e.type === 'brute' ? 2.4 : 1.6; e.struck = true; e.strike = 0.3; }
+        else { e.kb.set(Math.sin(e.aim), 0, Math.cos(e.aim)).multiplyScalar(e.type === 'slime' ? 8 : e.type === 'warden' ? 22 : e.type === 'wraith' ? 13 : 10); if (e.type === 'slime') e.vy = 4; e.strike = e.type === 'warden' ? 0.6 : 0.28; e.struck = false; e.atkCd = e.type === 'warden' ? 1.4 : 1.3; } }
+    } else if (chase && e.atkCd <= 0 && e.stag <= 0 && (e.lift <= 0 || e.type === 'wraith') && !(e.circle > 0) && !(e.retreat > 0) && (attackers < 2 || e.type === 'archer' || e.boss) &&
+        (e.type === 'archer' ? dist > 3 && dist < 12 : e.type === 'brute' ? dist < e.r + 1.7 : e.type === 'warden' ? dist < 7 : dist < e.r + 1.1)) {
       // Reserve a slot immediately, even when several enemies are ready this frame.
-      attackers++;
+      if (e.type !== 'archer') attackers++;
       e.aim = dist > 0.001 ? Math.atan2(to.x, to.z) : e.face;
-      e.windup = 0.42; SFX.windup(e.type, e.pos); if (e.type === 'scarab') e.circle = 1.4 + Math.random() * 1.2; }
-    if (e.strike > 0 && !e.struck && dist < e.r + 0.65 &&
+      if (e.type === 'warden') { e.move = dist < 3.2 ? 'slam' : 'charge'; e.windup = e.move === 'slam' ? 0.85 : 0.7; }
+      else e.windup = { archer: 0.85, brute: 0.95, wraith: 0.35 }[e.type] || 0.42;
+      e.wind0 = e.windup; SFX.windup(e.type === 'brute' || e.type === 'warden' ? 'slime' : e.type === 'archer' || e.type === 'wraith' ? 'scarab' : e.type, e.pos); if (e.type === 'scarab') e.circle = 1.4 + Math.random() * 1.2; }
+    if (e.strike > 0 && !e.struck && dist < e.r + (e.type === 'warden' ? 1.2 : 0.65) &&
         to.x * Math.sin(e.aim) + to.z * Math.cos(e.aim) >= 0.15 * dist) {
       e.struck = true;
       hurtPlayer(e.dmg, fwd(e.aim), e);
@@ -2496,8 +2601,12 @@ function updateEnemies(dt) {
     const want = new V3();
     if (!busy && e.strike <= 0) {
       if (chase) {
-        if (e.retreat > 0) { e.retreat -= dt; want.copy(to).normalize().multiplyScalar(-1.2); }
-        else if (dist < 6 && (attackers >= 2 || e.circle > 0)) {
+        const torchNear = e.type === 'wraith' && SLOTS[state.slot] === 'torch' && !state.mounted && dist < 5.5;
+        if (torchNear) { want.copy(to).normalize().multiplyScalar(-1.3); if (Math.random() < dt * 2) floatText(e.pos.clone().setY(e.pos.y + 2), '…', '#bfe9ff'); }
+        else if (e.type === 'archer') { const ang = Math.atan2(e.pos.x - target.x, e.pos.z - target.z) + e.slot * 0.6 * dt; const R = 8.5;
+          want.set(target.x + Math.sin(ang) * R - e.pos.x, 0, target.z + Math.cos(ang) * R - e.pos.z); if (want.length() > 1) want.normalize(); if (dist < 4) want.copy(to).normalize().multiplyScalar(-1.2); }
+        else if (e.retreat > 0) { e.retreat -= dt; want.copy(to).normalize().multiplyScalar(-1.2); }
+        else if (dist < 6 && !e.boss && e.type !== 'brute' && (attackers >= 2 || e.circle > 0)) {
           if (e.circle > 0) e.circle -= dt;
           const ang = Math.atan2(e.pos.x - target.x, e.pos.z - target.z) + e.slot * dt * 1.6;
           want.set(target.x + Math.sin(ang) * 2.7 - e.pos.x, 0, target.z + Math.cos(ang) * 2.7 - e.pos.z); if (want.length() > 1) want.normalize();
@@ -2525,6 +2634,15 @@ function updateEnemies(dt) {
         if (e.hopT <= 0 && want.lengthSq() > 0.01 && e.strike <= 0 && e.lift <= 0) { e.air = 0.45; e.hopT = chase ? 0.75 + Math.random() * 0.3 : 1.5 + Math.random(); e.hopDir = want.clone().normalize().multiplyScalar(chase ? 1 : 0.5); }
       }
       if (want.lengthSq() > 0.01) e.face = angLerp(e.face, Math.atan2(want.x, want.z), 6 * dt);
+    } else if (e.type !== 'scarab') {   // archers, brutes, wraiths and the Warden
+      const sp = chase ? e.speed : 1.2; if (want.lengthSq() > 0.01 && !busy) step.copy(want).normalize().multiplyScalar(sp * dt * Math.min(1, want.length() + 0.3));
+      if (want.lengthSq() > 0.01 && !busy) e.face = angLerp(e.face, e.type === 'archer' && chase ? Math.atan2(to.x, to.z) : Math.atan2(want.x, want.z), 7 * dt);
+      const moving = step.lengthSq() > 1e-6, rate = { archer: 9, brute: 4.5, warden: 5, wraith: 0 }[e.type]; e.walk = (e.walk || 0) + dt * rate * (moving ? 1 : 0);
+      e.legs.forEach((l, i) => l.rotation.x = Math.sin(e.walk + i * Math.PI) * (moving ? 0.55 : 0));
+      const w = e.windup > 0 ? 1 - e.windup / (e.wind0 || 0.4) : 0, sk = e.strike > 0 ? 1 : 0;
+      if (e.type === 'archer') { e.arms[1].rotation.x = -1.5; e.arms[0].rotation.x = -1.4 + w * 0.5; e.arms[0].rotation.z = -0.3 * w; e.head.rotation.x = 0.1; }
+      else if (e.type === 'brute' || e.type === 'warden') { const up = e.move === 'charge' && e.type === 'warden' ? 0 : w; e.arms.forEach(a => a.rotation.x = -2.6 * up * (1 - sk) + Math.sin(e.walk) * 0.25 + (sk ? 0.6 : 0)); e.body.rotation.x = -0.25 * up + 0.35 * sk; if (e.type === 'warden' && e.move === 'charge') { e.arms[0].rotation.x = -1.4; e.body.rotation.x = 0.3 * (w + sk); } e.body.position.y = (e.type === 'brute' ? 1.05 : 1.7) + Math.abs(Math.sin(e.walk)) * 0.06; }
+      else if (e.type === 'wraith') { e.lift = 0.5 + Math.sin(time * 2.4 + e.wander) * 0.15; e.arms.forEach((a, i) => a.rotation.x = -0.4 - w * 1.2 + Math.sin(time * 3 + i) * 0.2); e.body.rotation.x = 0.3 * w; }
     } else {
       const sp = chase ? e.speed : 1.4; if (want.lengthSq() > 0.01) step.copy(want).normalize().multiplyScalar(sp * dt);
       if (want.lengthSq() > 0.01) e.face = angLerp(e.face, Math.atan2(want.x, want.z), 8 * dt);
@@ -2538,10 +2656,10 @@ function updateEnemies(dt) {
     step.addScaledVector(e.kb, dt); e.kb.multiplyScalar(Math.exp(-7 * dt));
     const nx = e.pos.x + step.x, nz = e.pos.z + step.z; if (getH(nx, nz) > -0.4) { e.pos.x = nx; e.pos.z = nz; }
     e.pos.y = getH(e.pos.x, e.pos.z);
-    if (e.lift > 0 || e.vy > 0) { e.lift += e.vy * dt; e.vy -= 20 * dt; if (e.lift <= 0) { e.lift = 0; if (e.vy < -4) burst(e.pos.x, e.pos.y + 0.05, e.pos.z, 8, [0.8, 0.72, 0.58], 2, 1.5, 0.5); e.vy = 0; } }
+    if (e.type !== 'wraith' && (e.lift > 0 || e.vy > 0)) { e.lift += e.vy * dt; e.vy -= 20 * dt; if (e.lift <= 0) { e.lift = 0; if (e.vy < -4) burst(e.pos.x, e.pos.y + 0.05, e.pos.z, 8, [0.8, 0.72, 0.58], 2, 1.5, 0.5); e.vy = 0; } }
     if (e.pips) { e.showHp -= dt; e.pips.visible = e.showHp > 0 && e.hp < e.maxhp; if (e.pips.visible) { e.pips.rotation.y = -e.face; e.pips.children.forEach((m, i) => m.material = i < e.hp ? PIP_ON : PIP_OFF); } }
     e.root.position.set(e.pos.x, e.pos.y + e.lift, e.pos.z); e.root.rotation.set(-0.55 * stg, e.face, 0);
-    if (dist > 48) { e.dead = true; scene.remove(e.root); e.mats.forEach(m => m.dispose()); }
+    if (dist > 48 && !e.boss) { e.dead = true; scene.remove(e.root); e.mats.forEach(m => m.dispose()); }
   }
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
   spawnT -= dt; if (spawnT <= 0) { spawnT = U.uDay.value < 0.4 ? 1.6 : 3.2; spawnEnemy(); }
@@ -3416,7 +3534,7 @@ function update(dt) {
   trees.forEach((t, k) => { if (t.shake > 0) { t.shake -= dt; placeTree(t, k); } if (!t.alive) { t.resp -= dt; if (t.resp <= 0 && P.pos.distanceTo(new V3(t.x, t.y, t.z)) > 6) { t.alive = true; t.hp = 4; placeTree(t, k); } } });
   rocks.forEach(r => { if (r.shake > 0) { r.shake -= dt; placeRock(r); } if (!r.alive) { r.resp -= dt; if (r.resp <= 0 && Math.hypot(P.pos.x - r.x, P.pos.z - r.z) > 6) { r.alive = true; r.hp = r.maxhp; placeRock(r); } } });
   updateFalls(dt);
-  updateEnemies(dt);
+  updateEnemies(dt); updateArrows(dt); updateBoss(dt);
   updateWeather(dt);
   updateWildlife(dt);
   { let lk = null, ld = 9; const lb = state.mounted ? HS.pos : P.pos; for (const e of enemies) { if (e.dead || e.dying) continue; const d = e.pos.distanceTo(lb); if (d < ld) { ld = d; lk = e; } } P.lock = lk;
@@ -3539,11 +3657,11 @@ function update(dt) {
   saveT -= dt; if (saveT <= 0) { saveT = 10; if (started && !P.dead && !P.mountAnim && !TEST) saveGame(); }
   const pr = $('prompt'); const nearH = !state.mounted && !P.mountAnim && P.pos.distanceTo(HS.pos) < 2.8;
   const [nfl, nfd] = nearestFire(); const canRest = !state.mounted && nfl && nfd < 3.2 && !nearH;
-  const it = nearInteract(); const itxt = !it ? '' : it.kind === 'chest' ? (isTouch ? 'Tap Open' : 'E · Open chest') : it.kind === 'sails' ? (isTouch ? 'Tap Give · 10 wood, 4 stone' : 'E · Leave 10 wood and 4 stone') : (isTouch ? 'Tap Report' : 'E · Report the road clear');
+  const it = nearInteract(); const itxt = !it ? '' : it.kind === 'sealed' ? 'Sealed — the Warden guards this chest' : it.kind === 'chest' ? (isTouch ? 'Tap Open' : 'E · Open chest') : it.kind === 'sails' ? (isTouch ? 'Tap Give · 10 wood, 4 stone' : 'E · Leave 10 wood and 4 stone') : (isTouch ? 'Tap Report' : 'E · Report the road clear');
   const ptxt = itxt ? itxt : state.mounted || P.sleeping ? '' : nearH ? (isTouch ? 'Tap Ride to mount' : 'E · Mount horse') : canRest ? (isNight() ? (isTouch ? 'Tap Rest to sleep until morning' : 'E · Rest until morning') : 'Warming by the fire') : '';
   if (expT>=.45) $('hud').classList.toggle('exploring', state.hp>=95 && P.atk<0 && !P.block && !enemies.some(e=>!e.dead && e.pos.distanceToSquared(P.pos)<81));
   pr.style.display = ptxt ? 'block' : 'none'; if (pr.textContent !== ptxt) pr.textContent = ptxt;
-  $('mnt').textContent = it ? (it.kind === 'chest' ? 'Open' : it.kind === 'sails' ? 'Give' : 'Report') : state.mounted ? 'Off' : canRest ? 'Rest' : 'Ride';
+  $('mnt').textContent = it ? (it.kind === 'chest' || it.kind === 'sealed' ? 'Open' : it.kind === 'sails' ? 'Give' : 'Report') : state.mounted ? 'Off' : canRest ? 'Rest' : 'Ride';
 }
 
 // ================= SETTINGS / MENU / MAP / PHOTO =================
@@ -3735,7 +3853,7 @@ function fpsWatch(rawDt) {
   const fps = FPSW.n / FPSW.t; FPSW.t = 0; FPSW.n = 0;
   if (settings.autoQ !== false && fps < 42 && settings.quality !== 'low') { settings.quality = settings.quality === 'high' ? 'medium' : 'low'; applySettings(); saveSettings(); toast('Graphics lowered for smoother play'); FPSW.warm = 5; }
 }
-function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); fpsWatch((now - last) / 1000); last = now; pollPad(); if (photo) photoStep(dt); else if (!paused) { if (hitStop > 0) hitStop -= dt; else update(dt); } SFX.music(photo ? 'photo' : enemies.some(e => !e.dead && e.pos.distanceTo(P.pos) < 11) ? 'combat' : WX.rainL > 0.5 ? 'rain' : U.uDay.value < 0.35 ? 'night' : 'day'); render(); requestAnimationFrame(frame); }
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); fpsWatch((now - last) / 1000); last = now; pollPad(); if (photo) photoStep(dt); else if (!paused) { if (hitStop > 0) hitStop -= dt; else { if (TS.t > 0) { TS.t -= dt; if (TS.t <= 0) TS.k = 1; } update(dt * (TS.t > 0 ? lerp(TS.k, 1, Math.max(0, 1 - TS.t / 0.25) ** 2) : 1)); } } SFX.music(photo ? 'photo' : enemies.some(e => !e.dead && e.pos.distanceTo(P.pos) < 11) ? 'combat' : WX.rainL > 0.5 ? 'rain' : U.uDay.value < 0.35 ? 'night' : 'day'); render(); requestAnimationFrame(frame); }
 function boot(data) {
   const sv = TEST ? null : loadSave();
   if (sv) { $('go').textContent = 'Continue'; $('newg').style.display = 'inline-block'; }
@@ -3743,7 +3861,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); camFocus.y += 0.8; refreshUI(); applySettings(); reveal();
   $('load').textContent = 'Greenhollow · A knight, a horse, and the Old King’s Road.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
