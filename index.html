@@ -2025,7 +2025,7 @@ function update(dt) {
     else if (P.swim && depth < 0.85) P.swim = false;
     const sprint = run && !P.exhausted && want.lengthSq() > 0.01 && P.charge < 0; P.sprinting = sprint;
     if (sprint) { state.st -= 16 * dt; P.stT = 0; }
-    const sp = P.swim ? (sprint ? 3.8 : 2.6) : (sprint ? 6.4 : 2.7) * (depth > 0.3 ? 0.6 : 1) * (P.atk >= 0 ? 0.45 : 1) * (P.charge >= 0 || P.block ? 0.4 : 1);
+    const sp = P.swim ? (sprint ? 3.8 : 2.6) : (sprint ? 6.4 : 2.2) * (depth > 0.3 ? 0.6 : 1) * (P.atk >= 0 ? 0.45 : 1) * (P.charge >= 0 || P.block ? 0.4 : 1);
     const tv = want.clone().multiplyScalar(sp);
     if (P.down > 0) { P.down -= dt; P.vel.multiplyScalar(Math.max(0, 1 - 6 * dt)); }
     else if (P.side > 0) { P.side -= dt; const u = 1 - Math.max(0, P.side) / 0.26; P.vel.copy(P.sideDir).multiplyScalar(8 * (1 - u * 0.8)); }
@@ -2140,7 +2140,7 @@ function update(dt) {
     const K = knight, mounted = state.mounted, MA = P.mountAnim;
     if (!mounted && !MA) kin(P.kin, P.pos.x, P.pos.z, P.face, dt); else { P.kin.px = P.pos.x; P.kin.pz = P.pos.z; }
     const kk = mounted ? HS.kin : P.kin;
-    const sp = mounted || MA ? 0 : Math.hypot(P.vel.x, P.vel.z); const amt = clamp(sp / 2.7, 0, 1.4) * (P.roll > 0 ? 0 : 1);
+    const sp = mounted || MA ? 0 : Math.hypot(P.vel.x, P.vel.z); const amt = clamp(sp / 2.2, 0, 1.4) * (P.roll > 0 ? 0 : 1);
     let snap = P.roll > 0 || P.rollEnd; P.rollEnd = false;
     const runK = smooth(4.6, 6.4, sp), aC = Math.min(1, amt);
     let tx0 = 0, ty0 = 0, tz0 = 0, hx = 0, hz = 0; K.hips.position.x = 0; K.torso.position.x = 0;
@@ -2169,7 +2169,7 @@ function update(dt) {
       const fw = fwd(P.face), slope = clamp((getH(P.pos.x + fw.x * 0.6, P.pos.z + fw.z * 0.6) - getH(P.pos.x - fw.x * 0.6, P.pos.z - fw.z * 0.6)) / 1.2, -0.8, 0.8);
       const strideK = 1 - Math.max(0, -slope) * 0.45;   // shorter, braced steps downhill
       // foot-locked gait: during stance the foot moves backward at exactly ground speed, so it stays planted; cadence comes from speed
-      const LEG = 0.82, D = lerp(0.6, 0.38, runK), A = Math.max(0.1, (0.7 + 0.15 * runK) * strideK * aC), X = LEG * Math.sin(A);
+      const LEG = 0.82, D = lerp(0.62, 0.34, runK), A = Math.max(0.1, (0.8 + 0.2 * runK) * strideK * aC), X = LEG * Math.sin(A);
       P.ph += dt * TAU * (D * sp / (2 * X)) * (sp > 0.2 && P.roll <= 0 ? 1 : 0);
       const s = Math.sin(P.ph), c = Math.cos(P.ph);
       K.legs.forEach((L, i) => { const p = (((P.ph / TAU) + (i ? 0.5 : 0)) % 1 + 1) % 1;
