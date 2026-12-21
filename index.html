@@ -86,7 +86,7 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 .rc.sel{outline:2px solid var(--gold);outline-offset:-2px}
 #craft>button{margin-top:10px;width:100%;background:#3a2e22;color:var(--ink)}
 </style>
-<div id="dlg" class="pn"><div id="dlgN"></div><div id="dlgT"></div><div id="dlgC"></div></div>
+<div id="dlg" class="pn"><div id="dlgTop"><canvas id="dlgP" width="32" height="32"></canvas><div><div id="dlgN"></div><div id="dlgT"></div></div></div><div id="dlgC"></div></div>
 <div id="inv" class="pn"><div class="ih"><h2>Satchel</h2><button id="invX">Close</button></div><div id="invB"></div><div id="invD"></div></div>
 <div id="craft" class="pn"><h2>Camp crafting</h2><div id="rcs"></div><button id="craftX">Close</button></div>
 
@@ -214,6 +214,12 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #dlgN{display:inline-block;margin:-4px 0 6px;padding:2px 10px;background:#3a2e22;border:1px solid #b39763;color:var(--gold);font:700 15px "Pixelify Sans",monospace;letter-spacing:.5px}
 #dlgT{font:16px/1.4 Georgia,serif;color:#f9e8c5;overflow-wrap:anywhere;min-height:2.8em;cursor:pointer}
 #dlgT i{color:var(--dim)}
+#dlgTop{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start}
+#dlgP{width:84px;height:84px;image-rendering:pixelated;background:#0b1118;border:2px solid #b39763;box-shadow:inset 0 0 0 2px #101219}
+#dlgT .k{color:var(--gold)}#dlgT .w{font-size:.86em;color:#c9b894;font-style:italic}
+#dlgT .s{display:inline-block;animation:shk .18s steps(2) infinite;color:#ffd0c0}
+@keyframes shk{0%{transform:translate(0,0)}50%{transform:translate(.7px,-.8px)}100%{transform:translate(-.7px,.6px)}}
+@media (max-width:520px){#dlgP{width:64px;height:64px}#dlgTop{gap:9px}}
 #dlgC{display:grid;gap:6px;margin-top:10px}
 #dlgC button{text-align:left;font:600 14px/1.25 "Pixelify Sans",monospace;color:#f9e8c5;background:linear-gradient(#24313cec,#111923f5);border:2px solid #101219;box-shadow:inset 0 0 0 1px #b39763;min-height:42px;padding:6px 12px;white-space:normal;overflow-wrap:anywhere}
 #dlgC button:before{content:"▸ ";color:var(--gold)}#dlgC button.dis{opacity:.5}#dlgC button.q{color:#ffe08a}
@@ -2059,6 +2065,7 @@ const SFX = (() => {
     place(pos) { const a = at(pos, 1); if (!a) return; const [o, t] = a; nz(o, t, 0.12, 'lowpass', 700, 1, 0.3); nz(o, t + 0.05, 0.5, 'lowpass', 400, 1, 0.2, 1400); },
     gulp() { const a = at(null, 1); if (!a) return; const [o, t] = a; for (let i = 0; i < 3; i++) tn(o, t + i * 0.12, 0.08, 'sine', 300 + i * 40, 0.2, 180); tn(o, t + 0.4, 0.3, 'sine', 1040, 0.06); tn(o, t + 0.5, 0.35, 'sine', 1560, 0.05); },
     click() { const a = at(null, 0.5); if (!a) return; const [o, t] = a; tn(o, t, 0.03, 'square', 700, 0.04); },
+    blip(f, wave = 'triangle', vol = 0.05, dur = 0.05) { const a = at(null, 0.6); if (!a) return; const [o, t] = a; tn(o, t, dur, wave, f, vol, f * 0.92, 0.003); },
     pop(pos, vol, f) { const a = at(pos, vol); if (!a) return; const [o, t] = a; nz(o, t, 0.025, 'highpass', f || 2400, 0.8, 0.3); },
     chirp(pos, kind) { const a = at(pos, 1); if (!a) return; const [o, t] = a; if (kind === 'cricket') { for (let i = 0; i < 3; i++) tn(o, t + i * 0.06, 0.035, 'sine', 4300, 0.02); } else { const f = 2200 + Math.random() * 1200; tn(o, t, 0.09, 'sine', f, 0.03, f * 1.4); tn(o, t + 0.12, 0.08, 'sine', f * 1.2, 0.025, f * 0.9); } },
     ambient(w) { if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime;
@@ -3040,12 +3047,12 @@ const TRADES = [
   { give: { chitin: 2 }, get: { wood: 6 }, t: '2 chitin for 6 wood' },
 ];
 const RUMOURS = [
-  [3, 'Out past the west beach there’s an island with a drowned chapel. Bells ring there at low tide, and something big walks the nave.'],
+  [3, 'Out past the west beach there’s an island with a drowned chapel. Bells ring there at low tide, and ~something big~ walks the nave.'],
   [4, 'East of here is a pond so still you can see the stars in it at noon. Folk call it Stillwater. They don’t swim there after dark.'],
   [5, 'In the far desert there’s a row of columns with sundials, all wrong by the same hour. Gave me the shivers.'],
   [6, 'There’s a watchtower at the very edge of the waste. The beacon’s full of sand. Somebody left something up there, I’d bet.'],
   [7, 'Gulls everywhere along the west shore. There’s a point where the wrecks wash up — Gull’s Reach, the fishers call it.'],
-  [8, 'Deep in the dunes there’s a field of old bones. Huge ones. I didn’t stay to count them.'],
+  [8, '[worried]Deep in the dunes there’s a field of old bones. Huge ones. I didn’t stay to count them.'],
 ];
 const has = need => Object.entries(need).every(([k, n]) => (state.inv[k] || 0) >= n);
 const fmtNeed = need => Object.entries(need).map(([k, n]) => `${n} ${k}`).join(', ');
@@ -3053,62 +3060,160 @@ function talkTree(v) {
   const qs = QUEST.get('sails'), qt = QUEST.get('toll'), night = U.uDay.value < 0.3, rain = WX.rainL > 0.5;
   const bye = { t: 'Farewell.', act: closeTalk };
   if (v.name === 'Hedda') return {
-    start: () => ({ say: qs.st === 0 ? 'Morning, knight. You look like someone who knows which end of an axe is which. Sevenfold’s sails are torn to ribbons, and the wheel won’t turn without them.' : qs.st === 1 ? 'Back already? The sails won’t mend themselves. Did you bring the wood and stone?' : 'Listen to her turn! First flour in a season. Greenhollow eats because of you.',
+    start: () => ({ say: qs.st === 0 ? 'Morning, knight. You look like someone who knows which end of an axe is which. Sevenfold’s sails are torn to ribbons, and the wheel won’t turn without them.' : qs.st === 1 ? 'Back already? The sails won’t mend themselves. Did you bring the wood and stone?' : '[happy]Listen to her turn! First flour in a season. Greenhollow eats because of you.',
       opts: [qs.st === 0 && { t: 'I can help. What do you need?', go: 'offer', q: 1 },
         qs.st === 1 && has({ wood: 10, stone: 4 }) && { t: 'Here: ten wood and four stone.', go: 'give', q: 1 },
         qs.st === 1 && !has({ wood: 10, stone: 4 }) && { t: 'Remind me what you needed?', go: 'remind' },
         { t: 'Tell me about the mill.', go: 'mill' }, { t: 'Anything strange around here?', go: 'strange' }, bye] }),
     offer: () => ({ say: 'Ten good lengths of wood for the spars, and four stones to weight the canvas. Leave them with me and I’ll have her spinning by nightfall. There’s something in it for you, too.', opts: [{ t: 'Consider it done.', act: () => { qs.st = 1; toast('New quest: Mend the Sails'); SFX.ding(); talkGo('accepted'); }, q: 1 }, { t: 'Maybe later.', go: 'start' }] }),
-    accepted: () => ({ say: 'Bless you. Trees are thick to the east of the road, and the rocks by the pond split easy.', opts: [bye] }),
+    accepted: () => ({ say: '[happy]Bless you. Trees are thick to the east of the road, and the rocks by the pond split easy.', opts: [bye] }),
     remind: () => ({ say: `Ten wood and four stone. You’ve got ${state.inv.wood} wood and ${state.inv.stone} stone on you.`, opts: [{ t: 'I’ll be back.', go: 'start' }, bye] }),
-    give: () => { doInteract({ kind: 'sails' }); return { say: 'Look at that! Hear the canvas catch? Here — this was my mother’s. It always brought her luck at the millstone. There’s a box by the door with your name on it.', opts: [bye] }; },
-    mill: () => ({ say: 'Six sacks to the king, one to the hungry — that was the old tally. No king now. So it’s seven to the hungry, and I sleep fine.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
-    strange: () => ({ say: night ? 'Wraiths. Pale things that drift in after dark. They can’t abide a flame — hold a torch and they’ll keep their distance.' : 'Skeleton archers on the plain, these days. They wait till you can see them, the cowards, then loose. Raise your guard when you see the bow drawn.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
+    give: () => { doInteract({ kind: 'sails' }); return { say: '[happy]Look at that! Hear the canvas catch? Here — this was my mother’s. It always brought her luck at the millstone. There’s a box by the door with your name on it.', opts: [bye] }; },
+    mill: () => ({ say: '[happy]Six sacks to the king, one to the hungry — that was the old tally. No king now. So it’s seven to the hungry, and I sleep fine.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
+    strange: () => ({ say: night ? '[worried]~Wraiths.~ Pale things that drift in after dark. They can’t abide a flame — hold a torch and they’ll keep their distance.' : '[worried]Skeleton archers on the plain, these days. They wait till you can see them, the cowards, then loose. Raise your guard when you see the bow drawn.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
   };
   if (v.name === 'Old Bram') return {
-    start: () => ({ say: qt.st === 0 ? 'Seven crowns, this road cost. Now it costs blood — the scarabs have taken it. Nobody passes without a fight.' : qt.st === 1 ? `How goes the hunt? That’s ${Math.min(7, qt.n || 0)} of seven by my count.` : qt.st === 2 ? 'You’ve the look of someone who’s been busy. Is it done?' : 'Road’s quiet. Carts are moving again. I owe you more than a strongbox.',
+    start: () => ({ say: qt.st === 0 ? '[sad]Seven crowns, this road cost. Now it costs ~blood~ — the scarabs have taken it. Nobody passes without a fight.' : qt.st === 1 ? `How goes the hunt? That’s ${Math.min(7, qt.n || 0)} of seven by my count.` : qt.st === 2 ? 'You’ve the look of someone who’s been busy. Is it done?' : 'Road’s quiet. Carts are moving again. I owe you more than a strongbox.',
       opts: [qt.st === 0 && { t: 'I’ll clear the road.', go: 'offer', q: 1 }, qt.st === 2 && { t: 'Seven scarabs. The road is clear.', go: 'report', q: 1 },
         { t: 'Why was there a toll?', go: 'toll' }, { t: 'Any advice for a fighter?', go: 'tips' }, bye] }),
     offer: () => ({ say: 'Kill seven of the beasts along the road, then come tell me. The keeper’s strongbox is still sealed in the gatehouse. It’s yours if you do this.', opts: [{ t: 'Seven it is.', act: () => { qt.st = 1; qt.n = qt.n || 0; toast('New quest: Clear the Road'); SFX.ding(); talkGo('accepted'); }, q: 1 }, { t: 'Not today.', go: 'start' }] }),
     accepted: () => ({ say: 'They nest in the sand to the south. Watch for the ones that circle — they’re waiting for you to turn your back.', opts: [bye] }),
-    report: () => { doInteract({ kind: 'toll' }); return { say: 'Then the old chain can rest. The strongbox in the gatehouse is open to you — take the Seal. It kept the last keeper safe, mostly.', opts: [bye] }; },
-    toll: () => ({ say: 'Seven crowns from seven families built it. On the night of the Sundering the keeper broke the chain and let everyone through for free. They hanged him for it. I was his apprentice.', opts: [{ t: 'I’m sorry.', go: 'sorry' }, { t: 'Back to other things.', go: 'start' }] }),
-    sorry: () => ({ say: 'Don’t be. He opened the gate. That’s the whole job, when it matters.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
+    report: () => { doInteract({ kind: 'toll' }); return { say: '[happy]Then the old chain can rest. The strongbox in the gatehouse is open to you — take the Seal. It kept the last keeper safe, mostly.', opts: [bye] }; },
+    toll: () => ({ say: '[sad]Seven crowns from seven families built it. On the night of the Sundering the keeper broke the chain and let everyone through for free. _They hanged him for it._ I was his apprentice.', opts: [{ t: 'I’m sorry.', go: 'sorry' }, { t: 'Back to other things.', go: 'start' }] }),
+    sorry: () => ({ say: '[sad]Don’t be. He opened the gate. That’s the whole job, when it matters.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
     tips: () => ({ say: ['Raise your shield just as the blow lands and you’ll turn it back on them. A parry, the old knights called it.', 'Don’t trade blows with the mossbacks. Wait for the slam, roll out, then strike.', 'Rest by a fire at night. Wounds close and the dark passes quicker than you’d think.'][Math.floor(Math.random() * 3)], opts: [{ t: 'Another?', go: 'tips' }, { t: 'Back to other things.', go: 'start' }, bye] }),
   };
   if (v.name === 'Wren') return {
     start: () => ({ say: rain ? 'Soaked again. Still, wet roads are quiet roads. Need anything? I carry a bit of everything.' : 'Ho, knight. I trade along the old road. Need supplies, or just news?', opts: [{ t: 'What are you trading?', go: 'trade' }, { t: 'Heard any rumours?', go: 'rumour' }, bye] }),
-    trade: () => ({ say: 'Fair prices, no haggling. What’ll it be?', opts: [...TRADES.map(tr => ({ t: tr.t, dis: !has(tr.give), act: () => { if (!has(tr.give)) { talkSay(`You’ll need ${fmtNeed(tr.give)} for that.`, 'trade'); return; } for (const [k, n] of Object.entries(tr.give)) state.inv[k] -= n; for (const [k, n] of Object.entries(tr.get)) state.inv[k] = (state.inv[k] || 0) + n; refreshUI(); SFX.ding(); talkSay(`Done. ${fmtNeed(tr.get)} for you. Pleasure.`, 'trade'); } })), { t: 'That’s all.', go: 'start' }] }),
+    trade: () => ({ say: 'Fair prices, no haggling. What’ll it be?', opts: [...TRADES.map(tr => ({ t: tr.t, dis: !has(tr.give), act: () => { if (!has(tr.give)) { talkSay(`You’ll need ${fmtNeed(tr.give)} for that.`, 'trade'); return; } for (const [k, n] of Object.entries(tr.give)) state.inv[k] -= n; for (const [k, n] of Object.entries(tr.get)) state.inv[k] = (state.inv[k] || 0) + n; refreshUI(); SFX.ding(); talkSay(`[happy]Done. ${fmtNeed(tr.get)} for you. Pleasure.`, 'trade'); } })), { t: 'That’s all.', go: 'start' }] }),
     rumour: () => { const left = RUMOURS.filter(([i]) => !(state.greenLog & (1 << i))); const r = left.length ? left[Math.floor(Math.random() * left.length)][1] : 'Rumours? You’ve been everywhere I’ve heard of. Maybe I should be asking you.';
       return { say: r, opts: [{ t: 'Anything else?', go: 'rumour' }, { t: 'Back to other things.', go: 'start' }, bye] }; },
   };
   return {   // Pip
-    start: () => ({ say: night ? 'I’m not supposed to be out. Don’t tell Mum.' : 'Are you a real knight? With a real sword? Have you ever fought a dragon?', opts: [{ t: 'Want to see my horse?', go: 'horse' }, { t: 'No dragons. Just slimes, mostly.', go: 'slimes' }, { t: 'Know any secrets?', go: 'secret' }, bye] }),
+    start: () => ({ say: night ? '[worried]_I’m not supposed to be out. Don’t tell Mum._' : '[happy]Are you a real knight? With a real sword? Have you ever fought a dragon?', opts: [{ t: 'Want to see my horse?', go: 'horse' }, { t: 'No dragons. Just slimes, mostly.', go: 'slimes' }, { t: 'Know any secrets?', go: 'secret' }, bye] }),
     horse: () => { const close = HS.pos.distanceTo(v.pos) < 9; if (close && !state.pipGift) { state.pipGift = 1; state.inv.salve = (state.inv.salve || 0) + 1; refreshUI(); SFX.ding();
-        return { say: 'WOW. He’s so big! Can I— he sniffed me! Here, you can have this. Mum makes them. It’s for scrapes but it works on knights too, probably.', opts: [{ t: 'Thank you, Pip.', go: 'start' }, bye] }; }
-      return { say: close ? 'He’s the best horse. I’m going to have one just like him. A black one. With a cape.' : 'Where is he? You have to whistle! Like this — ffff. Hmm. That didn’t work.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }; },
-    slimes: () => ({ say: 'Slimes are gross. Bram says if you poke one it goes wobbly. I poked one. It went wobbly. Then it bit me.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
-    secret: () => ({ say: (state.relics || {}).heart ? 'You already beat the big sea knight! You know ALL the secrets.' : 'There’s a giant rusty knight under the chapel on the island. He’s guarding treasure. Bram says I made it up. I didn’t.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
+        return { say: '[surprised]WOW. He’s ~so big~! Can I— he sniffed me! Here, you can have this. Mum makes them. It’s for scrapes but it works on knights too, probably.', opts: [{ t: 'Thank you, Pip.', go: 'start' }, bye] }; }
+      return { say: close ? '[happy]He’s the best horse. I’m going to have one just like him. A black one. With a cape.' : 'Where is he? You have to whistle! Like this — ffff. Hmm. That didn’t work.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }; },
+    slimes: () => ({ say: '[sad]Slimes are gross. Bram says if you poke one it goes wobbly. I poked one. It went wobbly. Then it bit me.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
+    secret: () => ({ say: (state.relics || {}).heart ? '[surprised]You already beat the big sea knight! You know ALL the secrets.' : '[worried]_There’s a giant rusty knight under the chapel on the island._ He’s guarding treasure. Bram says I made it up. I didn’t.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
   };
 }
 function openTalk(v) {
   if (TALK.v) return; TALK.v = v; TALK.tree = talkTree(v); document.dispatchEvent(new Event('wayfarer-release')); paused = true; document.body.classList.add('paused', 'talking');
-  $('dlg').style.display = 'block'; $('dlgN').textContent = v.name; v.bub.style.display = 'none'; v.sayT = 0; SFX.click(); talkGo('start');
+  $('dlg').style.display = 'block'; $('dlgN').textContent = v.name; v.bub.style.display = 'none'; v.sayT = 0; SFX.click(); TALK.z0 = viewZoom; TALK.ease = 0; talkGo('start');
+}
+function talkStep(dt) {   // runs instead of update() during a conversation
+  const v = TALK.v; if (!v) return; TALK.ease = Math.min(1, TALK.ease + dt * 1.6); TALK.gest += dt; const k = 1 - Math.exp(-4 * dt);
+  const me = state.mounted ? HS.pos : P.pos, mid = new V3((me.x + v.pos.x) / 2, (me.y + v.pos.y) / 2, (me.z + v.pos.z) / 2);
+  const z = ZOOMS[zoomI] * 0.8, visH = (th + 2) * viewZoom * zoomK;   // frame the pair in the upper part of the screen, above the dialogue box
+  viewZoom = lerp(viewZoom, z, k); camFocus.x += (mid.x - camFocus.x) * k; camFocus.z += (mid.z + visH * 0.17 - camFocus.z) * k; camFocus.y += (mid.y + 0.8 - camFocus.y) * k; U.uFocus.value.copy(camFocus);
+  // turn the knight toward the villager
+  if (!state.mounted) { P.face = angLerp(P.face, Math.atan2(v.pos.x - P.pos.x, v.pos.z - P.pos.z), 1 - Math.exp(-6 * dt)); knight.root.rotation.y = P.face; }
+  v.face = angLerp(v.face, Math.atan2(me.x - v.pos.x, me.z - v.pos.z), 1 - Math.exp(-6 * dt)); v.root.rotation.y = v.face; v.head.rotation.y = 0;
+  // body language: each person has a resting stance, plus gestures while speaking
+  const g = TALK.gest, sp = TALK.typing ? 1 : 0, mood = TALK.mood, A = v.arms, base = v.small ? 0.6 : 0.82;
+  A.forEach(a => { a.rotation.set(0, 0, 0); }); v.torso.rotation.set(0, 0, 0); v.head.rotation.x = 0; v.hips.position.y = base; v.legs.forEach(l => l.rotation.x = 0);
+  if (v.name === 'Hedda') { for (const [i, a] of A.entries()) { a.rotation.z = (i ? -1 : 1) * 0.75; a.rotation.x = 0.35; } if (sp) { A[0].rotation.x = -0.9 - Math.sin(g * 5) * 0.35; A[0].rotation.z = 0.25; } }
+  else if (v.name === 'Old Bram') { v.torso.rotation.x = 0.16; A[1].rotation.x = 0.5; A[1].rotation.z = -0.3; A[0].rotation.x = 0.45; A[0].rotation.z = 0.3; if (sp) { A[0].rotation.x = -0.4 - Math.max(0, Math.sin(g * 2.4)) * 0.5; } v.head.rotation.x = Math.sin(g * 1.3) * 0.05; }
+  else if (v.name === 'Wren') { A[0].rotation.x = -0.15; A[1].rotation.x = -0.15; if (sp) { A[0].rotation.x = -0.7 - Math.sin(g * 3.1) * 0.3; A[0].rotation.z = 0.5 + Math.sin(g * 2.3) * 0.2; A[1].rotation.x = -0.6 - Math.sin(g * 2.7 + 1) * 0.3; A[1].rotation.z = -0.5; } v.torso.rotation.z = Math.sin(g * 0.9) * 0.04; }
+  else { v.hips.position.y = base + (sp || mood === 'happy' ? Math.abs(Math.sin(g * 7)) * 0.07 : 0); A.forEach((a, i) => { a.rotation.x = sp ? -0.5 - Math.sin(g * 6 + i * 3) * 0.5 : 0.1; a.rotation.z = (i ? -1 : 1) * 0.2; }); }
+  if (mood === 'sad') { v.head.rotation.x = 0.35; v.torso.rotation.x += 0.12; }
+  if (mood === 'worried') { A[0].rotation.x = -1.9; A[0].rotation.z = 0.9; v.head.rotation.x = 0.1; }   // hand to the chin
+  if (mood === 'happy' && v.name !== 'Pip') { v.torso.rotation.x -= 0.08; v.head.rotation.x = -0.12; }
+  if (mood === 'surprised') { A.forEach((a, i) => { a.rotation.x = -1.4; a.rotation.z = (i ? -1 : 1) * 0.6; }); v.hips.position.y = base + 0.05; }
+  if (sp) v.head.rotation.x += Math.sin(g * 9) * 0.04;   // little nods while talking
+  v.root.position.copy(v.pos);
 }
 function talkGo(id) { const n = TALK.tree[id](); talkShow(n.say, n.opts); }
 function talkSay(text, back) { talkShow(text, [{ t: 'Back', go: back }]); }
-function talkShow(text, opts) {
-  TALK.full = text; TALK.shown = 0; TALK.typing = true; TALK.opts = opts.filter(Boolean); $('dlgT').textContent = ''; $('dlgC').innerHTML = ''; navShow(null); talkType();
+const VOICE = { 'Hedda': { f: 330, wave: 'triangle', rate: 24 }, 'Old Bram': { f: 160, wave: 'sawtooth', rate: 32, vol: 0.03 }, 'Wren': { f: 420, wave: 'square', rate: 21, vol: 0.025 }, 'Pip': { f: 640, wave: 'triangle', rate: 16 } };
+const KEYWORDS = ['Sevenfold', 'Drowned Chapel', 'Stillwater', 'Seal', 'Sundering', 'Greenhollow', 'Warden', 'Gull’s Reach', 'watchtower', 'Mend the Sails', 'wraiths', 'Wraiths', 'parry', 'strongbox', 'island', 'columns', 'sundials', 'salve', 'Toll'];
+function parseLine(str) {
+  let mood = 'neutral'; const m = str.match(/^\[(\w+)\]/); if (m) { mood = m[1]; str = str.slice(m[0].length); }
+  const toks = []; let cls = '';
+  for (let i = 0; i < str.length; i++) { const c = str[i]; if (c === '*' || c === '~' || c === '_') { const k = { '*': 'k', '~': 's', '_': 'w' }[c]; cls = cls === k ? '' : k; continue; } toks.push({ ch: c, cls }); }
+  const plain = toks.map(t => t.ch).join('');   // gold-tint place and item names automatically
+  for (const kw of KEYWORDS) { let i = -1; while ((i = plain.indexOf(kw, i + 1)) >= 0) for (let j = i; j < i + kw.length; j++) if (!toks[j].cls) toks[j].cls = 'k'; }
+  return { mood, toks };
 }
+function renderToks(toks, n) {
+  let h = '', cur = null;
+  const esc = c => c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '&' ? '&amp;' : c;
+  for (let i = 0; i < n; i++) { const t = toks[i];
+    if (t.cls === 's') { if (cur !== null) { h += '</span>'; cur = null; } h += t.ch === ' ' ? ' ' : `<span class="s" style="animation-delay:-${(i * 37 % 100) / 1000}s">${esc(t.ch)}</span>`; continue; }
+    if (t.cls !== cur) { if (cur !== null) h += '</span>'; cur = t.cls; h += `<span class="${cur}">`; } h += esc(t.ch); }
+  if (cur !== null) h += '</span>'; return h;
+}
+function talkShow(text, opts) {
+  const p = parseLine(text); TALK.toks = p.toks; TALK.mood = p.mood; TALK.full = p.toks.map(t => t.ch).join(''); TALK.shown = 0; TALK.typing = true; TALK.opts = opts.filter(Boolean);
+  $('dlgT').innerHTML = ''; $('dlgC').innerHTML = ''; navShow(null); TALK.gest = 0; clearTimeout(TALK.tm); talkType();
+}
+// ---- portraits: 32x32 pixel faces drawn from each villager's colours, with blinks, mouth flaps and moods
+const PORT = {
+  'Hedda': { skin: '#e2b48c', hair: '#3b2618', cloth: '#7a3b46', style: 'bun', brow: '#2a1a10' },
+  'Old Bram': { skin: '#d9a982', hair: '#c8c2b4', cloth: '#43574a', style: 'bald', hat: '#5a4630', beard: '#d8d2c4', brow: '#e8e4da' },
+  'Wren': { skin: '#e8bf98', hair: '#a0522d', cloth: '#2f5a7a', style: 'long', hat: '#6b5a3a', freckles: true, brow: '#7a3a1c' },
+  'Pip': { skin: '#efc49c', hair: '#6a3d20', cloth: '#c9a032', style: 'messy', freckles: true, brow: '#4a2a14', kid: true },
+};
+function drawPortrait(name, mood, mouth, blink) {
+  const c = $('dlgP').getContext('2d'), P2 = PORT[name] || PORT.Wren, R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+  c.clearRect(0, 0, 32, 32); R(0, 0, 32, 32, '#182430'); R(0, 22, 32, 10, '#13202b');
+  const bob = mood === 'happy' && TALK.typing ? (Math.floor(performance.now() / 160) % 2) : 0, y0 = (P2.kid ? 3 : 0) + bob, sad = mood === 'sad' ? 1 : 0;
+  // shoulders
+  R(5, 26 + (P2.kid ? 1 : 0), 22, 6, P2.cloth); R(5, 26 + (P2.kid ? 1 : 0), 22, 1, '#0006'); R(13, 25 + y0 * 0, 6, 3, P2.skin);
+  // head
+  const hx = 9, hy = 7 + y0 + sad, hw = 14, hh = 16 - (P2.kid ? 2 : 0);
+  R(hx, hy, hw, hh, P2.skin); R(hx - 1, hy + 2, 1, hh - 5, P2.skin); R(hx + hw, hy + 2, 1, hh - 5, P2.skin); R(hx, hy + hh - 1, hw, 1, '#0002');
+  R(hx - 1, hy + 7, 1, 3, P2.skin); R(hx + hw, hy + 7, 1, 3, P2.skin);
+  // hair
+  const H = P2.hair;
+  if (P2.style === 'bun') { R(hx - 1, hy - 1, hw + 2, 4, H); R(hx - 1, hy + 2, 2, 6, H); R(hx + hw - 1, hy + 2, 2, 6, H); R(hx + 4, hy - 4, 6, 4, H); }
+  if (P2.style === 'long') { R(hx - 1, hy - 1, hw + 2, 4, H); R(hx - 2, hy + 2, 3, 13, H); R(hx + hw - 1, hy + 2, 3, 13, H); }
+  if (P2.style === 'messy') { R(hx - 1, hy - 2, hw + 2, 5, H); for (let i = 0; i < 6; i++) R(hx - 1 + i * 3, hy - 3 - (i % 2), 2, 2, H); R(hx - 1, hy + 2, 2, 4, H); R(hx + hw - 1, hy + 2, 2, 4, H); }
+  if (P2.style === 'bald') { R(hx - 1, hy + 3, 2, 5, H); R(hx + hw - 1, hy + 3, 2, 5, H); }
+  if (P2.hat) { R(hx - 3, hy - 1, hw + 6, 2, P2.hat); R(hx + 1, hy - 5, hw - 2, 4, P2.hat); R(hx + 1, hy - 2, hw - 2, 1, '#0004'); }
+  if (P2.beard) { R(hx, hy + 10, hw, 6, P2.beard); R(hx + 2, hy + 16, hw - 4, 2, P2.beard); R(hx + 3, hy + 9, hw - 6, 1, P2.beard); }
+  // eyes
+  const ey = hy + 6, eL = hx + 3, eR = hx + hw - 5, closed = blink || (mood === 'happy' && !TALK.typing && 0);
+  if (closed) { R(eL, ey + 1, 2, 1, '#2a1a14'); R(eR, ey + 1, 2, 1, '#2a1a14'); }
+  else if (mood === 'happy') { R(eL, ey, 2, 1, '#2a1a14'); R(eL - 1, ey + 1, 1, 1, '#2a1a14'); R(eL + 2, ey + 1, 1, 1, '#2a1a14'); R(eR, ey, 2, 1, '#2a1a14'); R(eR - 1, ey + 1, 1, 1, '#2a1a14'); R(eR + 2, ey + 1, 1, 1, '#2a1a14'); }
+  else { const big = mood === 'surprised' || P2.kid; R(eL, ey, 2, big ? 3 : 2, '#f4f0e6'); R(eR, ey, 2, big ? 3 : 2, '#f4f0e6'); R(eL + (mood === 'sad' ? 0 : 1), ey + (mood === 'sad' ? 1 : 0), 1, 2, '#1c140e'); R(eR, ey + (mood === 'sad' ? 1 : 0), 1, 2, '#1c140e'); }
+  // brows
+  const B = P2.brow;
+  if (mood === 'worried' || mood === 'sad') { R(eL - 1, ey - 2, 2, 1, B); R(eL + 1, ey - 3, 2, 1, B); R(eR - 1, ey - 3, 2, 1, B); R(eR + 1, ey - 2, 2, 1, B); }
+  else if (mood === 'angry') { R(eL - 1, ey - 3, 2, 1, B); R(eL + 1, ey - 2, 2, 1, B); R(eR - 1, ey - 2, 2, 1, B); R(eR + 1, ey - 3, 2, 1, B); }
+  else if (mood === 'surprised') { R(eL - 1, ey - 4, 4, 1, B); R(eR - 1, ey - 4, 4, 1, B); }
+  else { R(eL - 1, ey - 2, 4, 1, B); R(eR - 1, ey - 2, 4, 1, B); }
+  // nose, cheeks, freckles
+  R(hx + 6, ey + 3, 2, 2, '#0000001c'); if (P2.freckles) { R(eL, ey + 4, 1, 1, '#b8744c'); R(eL + 2, ey + 5, 1, 1, '#b8744c'); R(eR, ey + 5, 1, 1, '#b8744c'); R(eR + 2, ey + 4, 1, 1, '#b8744c'); }
+  if (mood === 'happy') { R(eL - 1, ey + 4, 2, 1, '#e88a7a88'); R(eR + 1, ey + 4, 2, 1, '#e88a7a88'); }
+  // mouth
+  const my = hy + 12 - (P2.kid ? 1 : 0), mx = hx + 5, mc = P2.beard ? '#5a3a30' : '#7a3a34';
+  if (mouth) { const o = mood === 'surprised' ? 3 : 2; R(mx, my - (o > 2 ? 1 : 0), 4, o, '#3a1a18'); R(mx + 1, my + o - 1 - (o > 2 ? 1 : 0), 2, 1, '#c86a5a'); }
+  else if (mood === 'happy') { R(mx - 1, my - 1, 1, 1, mc); R(mx, my, 4, 1, mc); R(mx + 4, my - 1, 1, 1, mc); }
+  else if (mood === 'sad' || mood === 'worried') { R(mx, my, 4, 1, mc); R(mx - 1, my + 1, 1, 1, mc); R(mx + 4, my + 1, 1, 1, mc); }
+  else if (mood === 'surprised') R(mx + 1, my - 1, 2, 3, '#3a1a18');
+  else R(mx, my, 4, 1, mc);
+}
+function talkFace() { if (!TALK.v) return; const t = performance.now(); if (t > (TALK.blinkAt || 0)) { TALK.blinkAt = t + 2200 + Math.random() * 2600; TALK.blinkT = t + 130; }
+  drawPortrait(TALK.v.name, TALK.mood, TALK.typing && TALK.mouth, t < (TALK.blinkT || 0)); }
+setInterval(() => { if (TALK.v) talkFace(); }, 90);
 function talkType() {
-  if (!TALK.v) return; if (TALK.shown < TALK.full.length && TALK.typing) { TALK.shown = Math.min(TALK.full.length, TALK.shown + 2); $('dlgT').textContent = TALK.full.slice(0, TALK.shown); setTimeout(talkType, 18); return; }
-  TALK.typing = false; $('dlgT').textContent = TALK.full;
+  if (!TALK.v) return; const V = VOICE[TALK.v.name] || VOICE.Wren;
+  if (TALK.shown < TALK.full.length && TALK.typing) {
+    const t = TALK.toks[TALK.shown]; TALK.shown++; $('dlgT').innerHTML = renderToks(TALK.toks, TALK.shown);
+    const letter = /[\p{L}\p{N}]/u.test(t.ch); TALK.mouth = letter && (TALK.shown % 3 !== 0);
+    if (letter && TALK.shown % 2 === 0) SFX.blip(V.f * (t.cls === 's' ? 0.85 : 1) * (TALK.mood === 'happy' ? 1.08 : TALK.mood === 'sad' ? 0.9 : 1) * (0.92 + Math.random() * 0.16), V.wave, (V.vol || 0.045) * (t.cls === 'w' ? 0.45 : 1));
+    const nx = TALK.full[TALK.shown] || '', pause = /[.!?]/.test(t.ch) && nx === ' ' ? 260 : t.ch === ',' || t.ch === ';' ? 110 : t.ch === '—' ? 170 : 0;
+    if (pause) TALK.mouth = false; talkFace();
+    TALK.tm = setTimeout(talkType, (t.cls === 'w' ? V.rate * 1.4 : t.cls === 's' ? V.rate * 1.25 : V.rate) + pause); return; }
+  TALK.typing = false; TALK.mouth = false; talkFace(); $('dlgT').innerHTML = renderToks(TALK.toks, TALK.toks.length);
   $('dlgC').innerHTML = TALK.opts.map((o, i) => `<button data-i="${i}" class="${o.dis ? 'dis' : ''}${o.q ? ' q' : ''}">${o.t}</button>`).join('');
   $('dlgC').querySelectorAll('button').forEach(b => b.onclick = () => { const o = TALK.opts[+b.dataset.i]; SFX.click(); if (o.act) o.act(); else if (o.go) talkGo(o.go); });
   $('dlg').scrollTop = 0;
 }
-function talkSkip() { if (TALK.typing) { TALK.typing = false; TALK.shown = TALK.full.length; talkType(); return true; } return false; }
-function closeTalk() { if (!TALK.v) return; const v = TALK.v; TALK.v = null; $('dlg').style.display = 'none'; paused = false; document.body.classList.remove('paused', 'talking'); last = performance.now(); navShow(null); v.talkCd = 20; refreshUI(); if (!TEST) saveGame(); }
+function talkSkip() { if (TALK.typing) { clearTimeout(TALK.tm); TALK.typing = false; TALK.shown = TALK.full.length; talkType(); return true; } return false; }
+function closeTalk() { if (!TALK.v) return; const v = TALK.v; TALK.v = null; clearTimeout(TALK.tm); $('dlg').style.display = 'none'; paused = false; document.body.classList.remove('paused', 'talking'); last = performance.now(); navShow(null); v.talkCd = 20; refreshUI(); if (!TEST) saveGame(); }
 $('dlgT').addEventListener('click', talkSkip);
 addEventListener('keydown', e => { if (!TALK.v) return; e.stopImmediatePropagation(); e.preventDefault();
   if (e.code === 'Escape') { closeTalk(); return; } if (talkSkip()) return;
@@ -3951,7 +4056,7 @@ function update(dt) {
   saveT -= dt; if (saveT <= 0) { saveT = 10; if (started && !P.dead && !P.mountAnim && !TEST) saveGame(); }
   const pr = $('prompt'); const nearH = !state.mounted && !P.mountAnim && P.pos.distanceTo(HS.pos) < 2.8;
   const [nfl, nfd] = nearestFire(); const canRest = !state.mounted && nfl && nfd < 3.2 && !nearH;
-  const it = nearInteract(); const itxt = !it ? '' : it.kind === 'sealed' ? 'Sealed — the Warden guards this chest' : it.kind === 'chest' ? (isTouch ? 'Tap Open' : 'E · Open chest') : it.kind === 'sails' ? (isTouch ? 'Tap Give · 10 wood, 4 stone' : 'E · Leave 10 wood and 4 stone') : (isTouch ? 'Tap Report' : 'E · Report the road clear');
+  const it = nearInteract(); const itxt = !it ? '' : it.kind === 'talk' ? (TALK.v ? '' : isTouch ? `Tap Talk · ${it.v.name}` : document.body.classList.contains('pad') ? `X · Talk to ${it.v.name}` : `E · Talk to ${it.v.name}`) : it.kind === 'sealed' ? 'Sealed — the Warden guards this chest' : it.kind === 'chest' ? (isTouch ? 'Tap Open' : 'E · Open chest') : it.kind === 'sails' ? (isTouch ? 'Tap Give · 10 wood, 4 stone' : 'E · Leave 10 wood and 4 stone') : (isTouch ? 'Tap Report' : 'E · Report the road clear');
   const ptxt = itxt ? itxt : state.mounted || P.sleeping ? '' : nearH ? (isTouch ? 'Tap Ride to mount' : 'E · Mount horse') : canRest ? (isNight() ? (isTouch ? 'Tap Rest to sleep until morning' : 'E · Rest until morning') : 'Warming by the fire') : '';
   if (expT>=.45) $('hud').classList.toggle('exploring', state.hp>=95 && P.atk<0 && !P.block && !enemies.some(e=>!e.dead && e.pos.distanceToSquared(P.pos)<81));
   pr.style.display = ptxt ? 'block' : 'none'; if (pr.textContent !== ptxt) pr.textContent = ptxt;
@@ -4217,7 +4322,7 @@ function fpsWatch(rawDt) {
   const fps = FPSW.n / FPSW.t; FPSW.t = 0; FPSW.n = 0;
   if (settings.autoQ !== false && fps < 42 && settings.quality !== 'low') { settings.quality = settings.quality === 'high' ? 'medium' : 'low'; applySettings(); saveSettings(); toast('Graphics lowered for smoother play'); FPSW.warm = 5; }
 }
-function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); fpsWatch((now - last) / 1000); last = now; pollPad(); if (photo) photoStep(dt); else if (!paused) { if (hitStop > 0) hitStop -= dt; else { if (TS.t > 0) { TS.t -= dt; if (TS.t <= 0) TS.k = 1; } update(dt * (TS.t > 0 ? lerp(TS.k, 1, Math.max(0, 1 - TS.t / 0.25) ** 2) : 1)); } } SFX.music(photo ? 'photo' : enemies.some(e => !e.dead && e.pos.distanceTo(P.pos) < 11) ? 'combat' : WX.rainL > 0.5 ? 'rain' : U.uDay.value < 0.35 ? 'night' : 'day'); render(); requestAnimationFrame(frame); }
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); fpsWatch((now - last) / 1000); last = now; pollPad(); if (photo) photoStep(dt); else if (TALK.v) talkStep(dt); else if (!paused) { if (hitStop > 0) hitStop -= dt; else { if (TS.t > 0) { TS.t -= dt; if (TS.t <= 0) TS.k = 1; } update(dt * (TS.t > 0 ? lerp(TS.k, 1, Math.max(0, 1 - TS.t / 0.25) ** 2) : 1)); } } SFX.music(photo ? 'photo' : enemies.some(e => !e.dead && e.pos.distanceTo(P.pos) < 11) ? 'combat' : WX.rainL > 0.5 ? 'rain' : U.uDay.value < 0.35 ? 'night' : 'day'); render(); requestAnimationFrame(frame); }
 function boot(data) {
   const sv = TEST ? null : loadSave();
   if (sv) { $('go').textContent = 'Continue'; $('newg').style.display = 'inline-block'; }
