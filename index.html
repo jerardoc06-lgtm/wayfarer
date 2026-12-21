@@ -2050,17 +2050,19 @@ function updateWildlife(dt) { updateBirds(dt); updateFish(dt); updateCrabs(dt); 
 // ================= WATER FX & LIFE =================
 const waterRocks = rocks.filter(r => r.y < 0.2 && r.y > -1.8);
 const mist = (() => {   // dithered morning mist over the pond
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uC: { value: new THREE.Color(0.86, 0.9, 0.92) } },
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uC: { value: new THREE.Color(0.86, 0.9, 0.92) }, uHMap: U.uHMap },
     vertexShader: 'varying vec3 vP; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
-    fragmentShader: `uniform float uT; uniform float uK; uniform vec3 uC; varying vec3 vP;
+    fragmentShader: `uniform float uT; uniform float uK; uniform vec3 uC; uniform sampler2D uHMap; varying vec3 vP;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
       float bay(vec2 p){ vec2 q = mod(p, 4.0); int x = int(q.x), y = int(q.y); int i = x + y*4;
         float b[16]; b[0]=0.;b[1]=8.;b[2]=2.;b[3]=10.;b[4]=12.;b[5]=4.;b[6]=14.;b[7]=6.;b[8]=3.;b[9]=11.;b[10]=1.;b[11]=9.;b[12]=15.;b[13]=7.;b[14]=13.;b[15]=5.;
         for (int k=0;k<16;k++) if (k==i) return b[k]/16.0; return 0.0; }
       void main(){ vec2 p = vP.xz; float d = length(p - vec2(${POND.x.toFixed(1)}, ${POND.z.toFixed(1)}));
-        float a = (n(p*0.22 + vec2(uT*0.05, uT*0.02))*0.65 + n(p*0.6 - uT*0.04)*0.35) * (1.0 - smoothstep(${(POND.r * 0.9).toFixed(1)}, ${(POND.r * 1.7).toFixed(1)}, d)) * uK;
-        if (a*1.25 < bay(gl_FragCoord.xy) + 0.12) discard; gl_FragColor = vec4(uC, 1.0); }` });
+        float wet = smoothstep(0.05, 0.6, -texture2D(uHMap, ((p + 180.0)/1.5 + 0.5)/241.0).r);   // only over the water itself
+        float wisp = n(p*0.25 + vec2(uT*0.06, uT*0.025))*0.6 + n(p*0.7 - vec2(uT*0.05, 0.0))*0.4;
+        float a = smoothstep(0.52, 0.85, wisp) * 0.55 * wet * (1.0 - smoothstep(${(POND.r * 0.7).toFixed(1)}, ${(POND.r * 1.1).toFixed(1)}, d)) * uK;   // thin drifting wisps, never a solid sheet
+        if (a < bay(gl_FragCoord.xy) + 0.03) discard; gl_FragColor = vec4(uC, 1.0); }` });
   const g = new THREE.Mesh(new THREE.PlaneGeometry(POND.r * 3.6, POND.r * 3.6).rotateX(-Math.PI / 2), m); g.position.set(POND.x, 0.45, POND.z); g.frustumCulled = false; g.visible = false; scene.add(g); return g;
 })();
 const WL = { fishT: 4, flies: [], striders: [], jumps: [], debris: null, rockT: 0 };
@@ -2085,7 +2087,7 @@ function updateWaterFX(dt) {
   // storm chop, plankton glow, mist
   CHOP.value = lerp(CHOP.value, clamp(WX.wind * 0.9 + WX.rainL * 0.45, 0, 1), Math.min(1, dt));
   GLOW.value = lerp(GLOW.value, clamp((0.35 - day) / 0.3, 0, 1), Math.min(1, dt));
-  const dawn = smooth(0.17, 0.23, tt) * (1 - smooth(0.3, 0.37, tt)), mk = clamp(dawn + WX.fog * 0.6 + (WX.rainL > 0.5 ? 0.25 : 0), 0, 1) * (Math.hypot(camFocus.x - POND.x, camFocus.z - POND.z) < 60 ? 1 : 0);
+  const dawn = smooth(0.17, 0.23, tt) * (1 - smooth(0.3, 0.37, tt)), mk = clamp(dawn + WX.fog * 0.3, 0, 1) * (Math.hypot(camFocus.x - POND.x, camFocus.z - POND.z) < 60 ? 1 : 0);
   mist.material.uniforms.uK.value = lerp(mist.material.uniforms.uK.value, mk, Math.min(1, dt * 0.5)); mist.material.uniforms.uT.value = time;
   mist.material.uniforms.uC.value.setRGB(0.55 + 0.33 * day, 0.6 + 0.32 * day, 0.68 + 0.26 * day);
   // wakes: knight wading/swimming and the horse in water
