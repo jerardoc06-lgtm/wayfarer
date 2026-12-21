@@ -660,13 +660,51 @@ for (let i = 0; i < 9000 && trees.length < 430; i++) {
   if (g < 0.55 || h < 0.7) continue; const f = fbm(x * 0.03 + 50, z * 0.03); if (f < 0.47 && rnd() > 0.06) continue;
   if (Math.hypot(x - CAMP.x, z - CAMP.z) < 12) continue; tryTree(x, z, f > 0.58 && rnd() < 0.65 ? 'pine' : 'oak');
 }
+// ---- tree species: each has its own canopy + trunk geometry, leaf material and colour range
+const birchTrunkG = (() => { const segs = []; let y = 0; for (let k = 0; k < 9; k++) { const h = 0.42 + hash2(k, 3) * 0.2, r0 = 0.15 - k * 0.008; segs.push(colorize(prep(new THREE.CylinderGeometry(r0 - 0.008, r0, h, 6)).translate(0, y + h / 2, 0), hash2(k, 7) < 0.3 ? '#3c3834' : '#ece8de')); y += h; }
+  segs.push(colorize(prep(new THREE.CylinderGeometry(0.03, 0.06, 1.0, 4)).rotateZ(0.8).translate(0.35, 3.2, 0), '#e6e1d6'), colorize(prep(new THREE.CylinderGeometry(0.03, 0.05, 0.9, 4)).rotateZ(-0.7).rotateY(2).translate(-0.2, 3.6, 0.25), '#e6e1d6')); return mergeGeometries(segs); })();
+const birchCanG = (() => { seed = 404; const p = []; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + rnd(), r = 0.5 + rnd() * 0.5; p.push([Math.cos(a) * r, 4.0 + rnd() * 1.6, Math.sin(a) * r, 0.5 + rnd() * 0.3]); } p.push([0, 5.6, 0, 0.55]); return canopyGeo(p, [0, 4.7, 0], 0.16); })();
+const oak2CanG = (() => { seed = 203; const p = [[0, 3.5, 0, 1.4]]; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + rnd() * 0.4, r = 1.4 + rnd() * 0.5; p.push([Math.cos(a) * r, 3.2 + (rnd() - 0.4) * 0.8, Math.sin(a) * r, 0.7 + rnd() * 0.3]); } return canopyGeo(p, [0, 3.4, 0]).scale(1.1, 1.0, 1.1).translate(0, 1.15, 0); })();
+const spruceG = mergeGeometries([[1.25, 1.7, 2.0], [1.05, 1.6, 3.0], [0.85, 1.5, 3.95], [0.65, 1.3, 4.8], [0.45, 1.1, 5.55], [0.25, 0.9, 6.2]].map(([r, h, y]) => prep(new THREE.ConeGeometry(r, h, 7)).translate(0, y, 0))).scale(0.85, 1.25, 0.85);
+const willowCanG = (() => { seed = 77; const p = [[0, 4.2, 0, 1.3]]; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, r = 1.3 + rnd() * 0.3; p.push([Math.cos(a) * r, 3.9 + rnd() * 0.4, Math.sin(a) * r, 0.75]); }
+  const dome = canopyGeo(p, [0, 4.0, 0], 0.1); const strands = []; for (let i = 0; i < 22; i++) { const a = i / 22 * TAU + rnd() * 0.2, r = 1.7 + rnd() * 0.5, L = 1.6 + rnd() * 1.2; strands.push(prep(new THREE.CylinderGeometry(0.12, 0.05, L, 4)).translate(Math.cos(a) * r, 3.7 - L / 2, Math.sin(a) * r)); }
+  return mergeGeometries([dome, ...strands]); })();
+const deadBranchG = mergeGeometries([[0.9, 0.06, 0.9, 3.0, 0.7], [-0.8, 0.05, 2.1, 3.4, 0.6], [0.6, 0.05, -2.4, 3.9, 0.5], [-0.5, 0.04, 0.4, 4.2, 0.4], [0.4, 0.035, 3.0, 2.4, 0.8]].map(([tz, r, ry, y, L]) => prep(new THREE.CylinderGeometry(r * 0.5, r, 1.2 + L, 4)).translate(0, (1.2 + L) / 2, 0).rotateZ(tz).rotateY(ry).translate(0, y, 0)));
+const deadTrunkG = mergeGeometries([...rootFlare(4, 0.11, 0.8, 0.5), prep(new THREE.CylinderGeometry(0.12, 0.3, 4.4, 6)).translate(0, 2.2, 0)]);
+const palmTrunkG = (() => { const segs = []; let x = 0, y = 0; for (let k = 0; k < 9; k++) { const h = 0.55, r = 0.2 - k * 0.012; segs.push(prep(new THREE.CylinderGeometry(r - 0.01, r + 0.02, h, 7)).rotateZ(-0.05 - k * 0.03).translate(x, y + h / 2, 0)); x += Math.sin(0.05 + k * 0.03) * h; y += Math.cos(0.05 + k * 0.03) * h * 0.98; } return mergeGeometries(segs); })();
+const palmCanG = (() => { const top = [0.92, 4.85, 0], parts = []; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; parts.push(prep(new THREE.ConeGeometry(0.28, 2.4, 3)).scale(1, 1, 0.25).translate(0, 1.2, 0).rotateX(Math.PI / 2 - 0.45).rotateY(a).translate(...top)); }
+  for (let i = 0; i < 3; i++) parts.push(prep(new THREE.SphereGeometry(0.12, 6, 4)).translate(top[0] + Math.cos(i * 2.1) * 0.18, top[1] - 0.2, Math.sin(i * 2.1) * 0.18)); return mergeGeometries(parts); })();
+const birchTrunkMat = toon('#ffffff', { kind: 'trunkW', wind: true, vc: true });
+const SPECIES = {
+  oak0: { can: oakCanG[0], tr: oakTrunkG, cm: mats.canopy, h: 4.4, col: () => new THREE.Color().setHSL(0.22 + rnd() * 0.07, 0.48, 0.4 + rnd() * 0.08) },
+  oak1: { can: oakCanG[1], tr: oakTrunkG, cm: mats.canopy, h: 4.4, col: () => new THREE.Color().setHSL(0.22 + rnd() * 0.07, 0.48, 0.4 + rnd() * 0.08) },
+  oak2: { can: oak2CanG, tr: oakTrunkG, cm: mats.canopy, h: 4.4, col: () => new THREE.Color().setHSL(0.2 + rnd() * 0.06, 0.5, 0.38 + rnd() * 0.08) },
+  autumn: { can: oak2CanG, tr: oakTrunkG, cm: mats.canopy, h: 4.4, col: () => new THREE.Color().setHSL(0.03 + rnd() * 0.08, 0.68, 0.45 + rnd() * 0.07) },
+  birch: { can: birchCanG, tr: birchTrunkG, trm: birchTrunkMat, cm: mats.canopy, h: 5.4, col: () => new THREE.Color().setHSL(0.17 + rnd() * 0.05, 0.55, 0.5 + rnd() * 0.07) },
+  pine: { can: pineG, tr: pineTrunkG, cm: mats.pine, h: 5, col: () => new THREE.Color().setHSL(0.36 + rnd() * 0.04, 0.42, 0.26 + rnd() * 0.06) },
+  spruce: { can: spruceG, tr: pineTrunkG, cm: mats.pine, h: 6.2, col: () => new THREE.Color().setHSL(0.42 + rnd() * 0.04, 0.35, 0.22 + rnd() * 0.05) },
+  willow: { can: willowCanG, tr: oakTrunkG, cm: mats.canopy, h: 4.6, col: () => new THREE.Color().setHSL(0.24 + rnd() * 0.04, 0.42, 0.42 + rnd() * 0.06) },
+  dead: { can: deadBranchG, tr: deadTrunkG, cm: mats.trunk, h: 4.6, col: () => new THREE.Color().setHSL(0.08, 0.15, 0.75 + rnd() * 0.15) },
+  palm: { can: palmCanG, tr: palmTrunkG, cm: mats.canopy, h: 5, col: () => new THREE.Color().setHSL(0.27 + rnd() * 0.04, 0.5, 0.36 + rnd() * 0.06) },
+};
+{ // assign species; add willows by the pond and palms on the island and sea beaches
+  seed = 6060;
+  trees.forEach((t, i) => { if (i === 0) { t.sp = 'oak0'; return; }
+    if (t.kind === 'pine') t.sp = rnd() < 0.38 ? 'spruce' : 'pine';
+    else { const r = rnd(), au = fbm(t.x * 0.02 + 90, t.z * 0.02 - 30) > 0.6; t.sp = r < 0.03 ? 'dead' : r < 0.2 ? 'birch' : au && r < 0.7 ? 'autumn' : ['oak0', 'oak1', 'oak2'][Math.floor(rnd() * 3)]; } });
+  const add = (x, z, sp, minD = 2.6) => { if (tryTree(x, z, sp === 'palm' ? 'oak' : 'oak', minD)) { const t = trees[trees.length - 1]; t.sp = sp; t.v = 0; if (sp === 'palm') t.s = 0.85 + rnd() * 0.3; } };
+  for (let i = 0; i < 120; i++) { const a = rnd() * TAU, r = POND.r * (1.0 + rnd() * 0.8), x = POND.x + Math.cos(a) * r, z = POND.z + Math.sin(a) * r, h = getH(x, z); if (h > 0.15 && h < 3) add(x, z, 'willow', 4); }
+  for (let i = 0; i < 3000; i++) { const x = rnd() * 260 - 110, z = rnd() * 280 - 140, h = getH(x, z); if (h > 0.2 && h < 1.0 && sampleArr(GRS, x, z) > 0.4 && rnd() < 0.08) add(x, z, 'willow', 5); }
+  for (let i = 0; i < 40; i++) { const a = rnd() * TAU, r = rnd() * ISLE.r * 0.75, x = ISLE.x + Math.cos(a) * r, z = ISLE.z + Math.sin(a) * r; if (getH(x, z) > 0.4) add(x, z, 'palm', 3.2); }
+  for (let i = 0; i < 4000; i++) { const x = rnd() * 60 - 95, z = rnd() * 280 - 140, h = getH(x, z); if (h > 0.5 && h < 2.2 && sampleArr(SAND, x, z) > 0.6 && sampleArr(DES, x, z) < 0.2 && rnd() < 0.05) add(x, z, 'palm', 5); }
+  for (let i = 0; i < 3000; i++) { const x = rnd() * 120 + 40, z = rnd() * 280 - 140; const d = sampleArr(DES, x, z); if (d > 0.3 && d < 0.75 && getH(x, z) > 0.6 && rnd() < 0.02) add(x, z, 'dead', 6); }
+}
 const treeMeshes = {};
-for (const key of ['oak0', 'oak1', 'pine']) {
-  const list = trees.filter(t => (t.kind === 'pine' ? 'pine' : 'oak' + t.v) === key);
-  const can = instMesh(key === 'pine' ? pineG : oakCanG[+key[3]], key === 'pine' ? mats.pine : mats.canopy, list.length);
-  const tr = instMesh(key === 'pine' ? pineTrunkG : oakTrunkG, mats.trunk, list.length);
-  list.forEach((t, i) => { t.can = can; t.tr = tr; t.i = i; const c = key === 'pine' ? new THREE.Color().setHSL(0.36 + rnd() * 0.04, 0.42, 0.26 + rnd() * 0.06) : new THREE.Color().setHSL(0.22 + rnd() * 0.07, 0.48, 0.4 + rnd() * 0.08); can.setColorAt(i, c); });
-  can.customDepthMaterial = tr.customDepthMaterial = windDepth; SPECIAL.push([can, leafNorm], [tr, windNorm]);
+for (const key of Object.keys(SPECIES)) {
+  const S = SPECIES[key], list = trees.filter(t => t.sp === key); if (!list.length) continue;
+  const can = instMesh(S.can, S.cm, list.length), tr = instMesh(S.tr, S.trm || mats.trunk, list.length);
+  list.forEach((t, i) => { t.can = can; t.tr = tr; t.i = i; can.setColorAt(i, S.col()); });
+  can.customDepthMaterial = tr.customDepthMaterial = windDepth; SPECIAL.push([can, S.cm === mats.trunk ? windNorm : leafNorm], [tr, windNorm]);
   treeMeshes[key] = { can, tr };
 }
 const stumps = instMesh(stumpG, mats.trunk, trees.length);
@@ -680,7 +718,9 @@ trees.forEach((t, k) => { placeTree(t, k); colliders.push({ x: t.x, z: t.z, r: 0
 for (const k in treeMeshes) { treeMeshes[k].can.instanceColor.needsUpdate = true; }
 
 // rocks
-const rockGs = [rockGeo(1, 0.7), rockGeo(7, 0.55), rockGeo(13, 0.85)];
+const rockClusterG = (() => { const a = rockGeo(41, 0.6), b = rockGeo(43, 0.75).scale(0.55, 0.55, 0.55).translate(0.85, -0.1, 0.35), c = rockGeo(47, 0.7).scale(0.42, 0.42, 0.42).translate(-0.7, -0.15, 0.55); return mergeGeometries([a, b, c]); })();
+const rockGs = [rockGeo(1, 0.7), rockGeo(7, 0.55), rockGeo(13, 0.85), rockGeo(19, 1.25).scale(0.75, 1, 0.75), rockGeo(27, 0.32).scale(1.3, 1, 1.15), rockClusterG];
+const ROCK_SQ = [0.7, 0.55, 0.85, 1.25, 0.32, 0.6];
 const rocks = [];
 seed = 777;
 for (let i = 0; i < 6000 && rocks.length < 300; i++) {
@@ -691,10 +731,10 @@ for (let i = 0; i < 6000 && rocks.length < 300; i++) {
   if (rnd() > want) continue;
   if (trees.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < 6)) continue;
   const s = (0.45 + rnd() ** 2 * 1.4) * (des > 0.5 && rnd() < 0.15 ? 1.8 : 1);
-  rocks.push({ x, z, y: h, s, v: rocks.length % 3, ry: rnd() * 6.28, hp: Math.ceil(s * 3), alive: true, resp: 0, shake: 0, des, sand });
+  rocks.push({ x, z, y: h, s, v: Math.floor(rnd() * 6), ry: rnd() * 6.28, hp: Math.ceil(s * 3), alive: true, resp: 0, shake: 0, des, sand });
 }
 for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28 + 0.4, r = ISLE.r + 2 + (k % 3) * 2.4; const x = ISLE.x + Math.cos(a) * r, z = ISLE.z + Math.sin(a) * r; rocks.push({ x, z, y: getH(x, z), s: 0.7 + (k % 4) * 0.35, v: k % 3, ry: k, hp: 4, alive: true, resp: 0, shake: 0, des: 0, sand: 1 }); }
-const rockMeshes = rockGs.map((g, v) => { const list = rocks.filter(r => r.v === v); const m = instMesh(g, mats.rock, list.length); m.layers.enable(2); list.forEach((r, i) => { r.m = m; r.i = i; const c = r.des > 0.5 ? new THREE.Color().setHSL(0.07, 0.3, 0.55 + rnd() * 0.08) : new THREE.Color().setHSL(0.08 + rnd() * 0.05, 0.06, 0.6 + rnd() * 0.1); m.setColorAt(i, c); }); return m; });
+const rockMeshes = rockGs.map((g, v) => { const list = rocks.filter(r => r.v === v); const m = instMesh(g, mats.rock, list.length); m.layers.enable(2); list.forEach((r, i) => { r.m = m; r.i = i; const k = rnd(); const c = r.des > 0.5 ? new THREE.Color().setHSL(0.05 + rnd() * 0.04, 0.32 + rnd() * 0.12, 0.5 + rnd() * 0.12) : k < 0.2 ? new THREE.Color().setHSL(0.02 + rnd() * 0.03, 0.14, 0.62 + rnd() * 0.08) : k < 0.35 ? new THREE.Color().setHSL(0.6, 0.06, 0.38 + rnd() * 0.08) : new THREE.Color().setHSL(0.08 + rnd() * 0.05, 0.06, 0.6 + rnd() * 0.1); m.setColorAt(i, c); /* grey, pinkish granite, dark basalt, warm sandstone */ }); return m; });
 function placeRock(r) { if (r.moss) r.moss(r); if (!r.alive) { setInst(r.m, r.i, 0, -50, 0, 0, 0.001); return; } const sh = r.shake > 0 ? Math.sin(r.shake * 50) * r.shake * 0.12 : 0; const k = r.maxhp ? 0.55 + 0.45 * Math.max(0, r.hp) / r.maxhp : 1; setInst(r.m, r.i, r.x + sh, r.y + r.s * 0.12 * k, r.z, r.ry, r.s * k); }
 rocks.forEach(r => { r.maxhp = r.hp; placeRock(r); colliders.push({ x: r.x, z: r.z, r: r.s * 0.85, rk: r }); });
 rockMeshes.forEach(m => m.instanceColor.needsUpdate = true);
@@ -742,10 +782,32 @@ for (const [x, z, h, b] of ruins) { const m = M(pillarGeo(h, b), mats.stone, sce
   { let i = 0; place(stemG, toon('#4f7a2e'), flPts, () => fs[i++], null, false); }
   { let i = 0, j = 0; place(bloomG, toon('#ffffff'), flPts, () => fs[i++], () => fc[j++], false); }
 
+  // more flower kinds: daisies and lupine spikes
+  const daisyG = mergeGeometries([colorize(prep(new THREE.CylinderGeometry(0.012, 0.016, 0.75, 3)).translate(0, 0.37, 0), '#4f7a2e'), colorize(prep(new THREE.CylinderGeometry(0.11, 0.11, 0.015, 8)).translate(0, 0.76, 0), '#f6f3ea'), colorize(prep(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 6)).translate(0, 0.775, 0), '#f2c43a')]);
+  const lupG = mergeGeometries([colorize(prep(new THREE.CylinderGeometry(0.014, 0.018, 0.6, 3)).translate(0, 0.3, 0), '#4f7a2e'), ...[0, 1, 2, 3, 4, 5].map(k => colorize(prep(new THREE.IcosahedronGeometry(0.055 - k * 0.006, 0)).translate(0, 0.62 + k * 0.1, 0), '#ffffff'))]);
+  const ptsNear = (n, r) => { const out = []; for (let k = 0; k < n * 4 && out.length < n; k++) { const b = flPts[Math.floor(rnd() * flPts.length)]; const x = b[0] + (rnd() - 0.5) * r, z = b[1] + (rnd() - 0.5) * r; if (grassy(x, z, 0.5) && clearOf(x, z)) out.push([x, z]); } return out; };
+  place(daisyG, vcM, ptsNear(500, 8), () => 0.9 + rnd() * 0.4, null, false);
+  place(lupG, vcM, ptsNear(260, 10), () => 0.9 + rnd() * 0.5, () => C(['#8a6ad8', '#5b7fe0', '#d46ab0', '#f0f0f6'][Math.floor(rnd() * 4)]), false);
+
+  // berry and blossom bushes
+  const blob = colorize(canopyGeo([[0, 0.34, 0, 0.44], [0.36, 0.27, 0.1, 0.33], [-0.32, 0.25, -0.12, 0.35], [0.05, 0.24, 0.36, 0.31]], [0, 0.3, 0], 0.1), '#4b7a32');
+  const dotsG = (c, n, r0) => { const a = []; seed = 808 + n; for (let k = 0; k < n; k++) { const t = rnd() * TAU, p = rnd() * 1.2; a.push(colorize(prep(new THREE.IcosahedronGeometry(r0, 0)).translate(Math.cos(t) * Math.sin(p) * 0.5, 0.32 + Math.cos(p) * 0.4, Math.sin(t) * Math.sin(p) * 0.5), c)); } return a; };
+  place(mergeGeometries([blob, ...dotsG('#c4283a', 16, 0.05)]), vcM, nearScatter(trees, 80, 2, 5, (x, z) => grassy(x, z, 0.4) && clearOf(x, z)), () => 0.75 + rnd() * 0.5, null, true);
+  place(mergeGeometries([blob, ...dotsG('#ffffff', 22, 0.055)]), vcM, nearScatter(trees, 70, 2, 5, (x, z) => grassy(x, z, 0.4) && clearOf(x, z)), () => 0.75 + rnd() * 0.5, () => C(['#f4f0f2', '#f2b8cc', '#f6e27a'][Math.floor(rnd() * 3)]).lerp(C('#ffffff'), 0.2), true);
+
+  // desert cactus kinds: barrel cacti and prickly pear
+  const barrelG = mergeGeometries([colorize(prep(new THREE.SphereGeometry(0.4, 10, 7)).scale(1, 1.25, 1).translate(0, 0.42, 0), '#4f8a45'), ...[0, 1, 2, 3, 4].map(k => colorize(prep(new THREE.IcosahedronGeometry(0.06, 0)).translate(Math.cos(k * 1.26) * 0.12, 0.92, Math.sin(k * 1.26) * 0.12), '#f0d24a'))]);
+  const pearG = mergeGeometries([[0, 0.35, 0, 0, 0.45], [0.28, 0.8, 0.05, -0.5, 0.36], [-0.25, 0.75, -0.04, 0.6, 0.34], [0.05, 1.15, 0, 0.1, 0.3]].map(([x, y, z, rz, r]) => colorize(prep(new THREE.SphereGeometry(r, 8, 6)).scale(1, 1.15, 0.28).rotateZ(rz).translate(x, y, z), '#5d9a4e')));
+  const desPts = n => scatter(n, 20000, (x, z) => sampleArr(DES, x, z) > 0.7 && getH(x, z) > 0.5 && !rocks.some(r => (r.x - x) ** 2 + (r.z - z) ** 2 < (r.s + 0.5) ** 2));
+  { const pts = desPts(60); place(barrelG, vcM, pts, () => 0.8 + rnd() * 0.5, null, true); pts.forEach(([x, z]) => colliders.push({ x, z, r: 0.35 })); }
+  { const pts = desPts(45); place(pearG, vcM, pts, () => 0.8 + rnd() * 0.5, null, true); pts.forEach(([x, z]) => colliders.push({ x, z, r: 0.4 })); }
+
   // mushrooms clustered at tree roots
   const muG = mergeGeometries([colorize(prep(new THREE.CylinderGeometry(0.035, 0.045, 0.16, 5)).translate(0, 0.08, 0), '#efe6d2'), colorize(prep(new THREE.SphereGeometry(0.1, 7, 4, 0, TAU, 0, Math.PI / 2)).scale(1, 0.7, 1).translate(0, 0.15, 0), '#ffffff')]);
-  const muPts = nearScatter(trees.filter(t => t.kind === 'oak'), 260, 0.6, 1.4, (x, z) => getH(x, z) > 0.3);
+  const muPts = nearScatter(trees.filter(t => t.kind === 'oak' && t.sp !== 'palm'), 260, 0.6, 1.4, (x, z) => getH(x, z) > 0.3);
   place(muG, vcM, muPts, () => 0.7 + rnd() * 0.8, () => C(rnd() < 0.35 ? '#c8392e' : rnd() < 0.5 ? '#a8784a' : '#d9b77a'), true);
+  const muTallG = mergeGeometries([colorize(prep(new THREE.CylinderGeometry(0.02, 0.03, 0.3, 5)).translate(0, 0.15, 0), '#efe6d2'), colorize(prep(new THREE.ConeGeometry(0.07, 0.09, 7)).translate(0, 0.33, 0), '#ffffff')]);
+  place(muTallG, vcM, nearScatter(trees.filter(t => t.kind === 'pine'), 160, 0.5, 1.4, (x, z) => getH(x, z) > 0.3), () => 0.8 + rnd() * 0.7, () => C(['#b9875a', '#d8c6a0', '#7a5a3a'][Math.floor(rnd() * 3)]), true);
 
   // ferns and low bushes along forest edges
   const fernG = (() => { const a = []; for (let k = 0; k < 7; k++) { const ang = k / 7 * TAU; a.push(prep(new THREE.ConeGeometry(0.09, 0.85, 3)).scale(1, 1, 0.3).translate(0, 0.42, 0).rotateZ(0.95).rotateY(-ang)); } return mergeGeometries(a); })();
@@ -760,7 +822,7 @@ for (const [x, z, h, b] of ruins) { const m = M(pillarGeo(h, b), mats.stone, sce
 
   // moss caps on rocks outside the desert and beaches
   { const list = rocks.filter(r => r.des < 0.4 && r.sand < 0.5); const m = instMesh(canopyGeo([[0, 0, 0, 0.75], [0.55, -0.12, 0.3, 0.5], [-0.5, -0.15, -0.25, 0.45], [0.1, -0.1, -0.55, 0.4]], [0, 0, 0], 0.25), toon('#557f38'), list.length); m.castShadow = false;
-    list.forEach((r, i) => { r.moss = rr => { if (!rr.alive) { setInst(m, i, 0, -50, 0, 0, 0.001); return; } const sq = [0.7, 0.55, 0.85][rr.v], k = rr.maxhp ? 0.55 + 0.45 * Math.max(0, rr.hp) / rr.maxhp : 1;
+    list.forEach((r, i) => { r.moss = rr => { if (!rr.alive) { setInst(m, i, 0, -50, 0, 0, 0.001); return; } const sq = ROCK_SQ[rr.v], k = rr.maxhp ? 0.55 + 0.45 * Math.max(0, rr.hp) / rr.maxhp : 1;
       setInst(m, i, rr.x + rr.s * k * 0.12, rr.y + rr.s * k * (0.12 + sq * 0.82), rr.z - rr.s * k * 0.08, rr.ry * 1.7, new V3(rr.s * k * 0.5, rr.s * k * 0.2, rr.s * k * 0.45)); }; r.moss(r); }); }
 
   // fallen mossy logs in the forests
@@ -1709,10 +1771,10 @@ function spawnFall(t, dir) {
   const g = new THREE.Group(); g.position.set(t.x, t.y - 0.15, t.z); scene.add(g);
   const inner = new THREE.Group(); inner.rotation.y = t.ry; inner.scale.setScalar(t.s); g.add(inner);
   const c = new THREE.Color(); t.can.getColorAt(t.i, c);
-  const pine = t.kind === 'pine';
-  const lm = toon(c.getHex(), { kind: 'leaf', fColor: LEAF_F, wind: true });
-  M(pine ? pineG : oakCanG[t.v], lm, inner); M(pine ? pineTrunkG : oakTrunkG, mats.trunk, inner);
-  falls.push({ g, axis: new V3(dir.z, 0, -dir.x).normalize(), ang: 0, av: 0.25, bounces: 0, settle: 0, lm, dir: dir.clone(), h: (pine ? 5 : 4.4) * t.s, col: [c.r, c.g, c.b] });
+  const S = SPECIES[t.sp] || SPECIES.oak0;
+  const lm = S.cm === mats.trunk ? toon(new THREE.Color(0x6b4a30).multiply(c).getHex(), { kind: 'trunkW' }) : toon(c.getHex(), { kind: 'leaf', fColor: LEAF_F, wind: true });
+  M(S.can, lm, inner); M(S.tr, S.trm || mats.trunk, inner);
+  falls.push({ g, axis: new V3(dir.z, 0, -dir.x).normalize(), ang: 0, av: 0.25, bounces: 0, settle: 0, lm, dir: dir.clone(), h: S.h * t.s, col: S.cm === mats.trunk ? [0.45, 0.33, 0.22] : [c.r, c.g, c.b] });
   SFX.creak(new V3(t.x, t.y, t.z));
 }
 function updateFalls(dt) {
@@ -2796,7 +2858,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); refreshUI(); applySettings(); reveal();
   $('load').textContent = 'A knight, a horse, and a world to wander.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
