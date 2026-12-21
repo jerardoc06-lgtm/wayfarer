@@ -1235,6 +1235,22 @@ function visitGreenhollow(){
 }
 let discoveryTime=0;
 // ================= TREASURE, RELICS & QUESTS =================
+const CAMPB = {};
+function buildCamp(k, fresh) {
+  if (CAMPB[k]) return; const g = new THREE.Group(); scene.add(g); CAMPB[k] = g;
+  const at = (x, z, ry = 0) => { g.position.set(CAMP.x + x, getH(CAMP.x + x, CAMP.z + z), CAMP.z + z); g.rotation.y = ry; };
+  if (k === 'bedroll') { at(-4.3, -0.6, 1.3); M(BOX, mats.tentA, g, [0, 0.06, 0], [0.75, 0.1, 1.7]); M(CYL, mats.tentB, g, [0, 0.14, -0.72], [0.17, 0.72, 0.17], [0, 0, Math.PI / 2]); M(BOX, mats.clothD, g, [0, 0.13, 0.35], [0.78, 0.06, 0.9]); }
+  if (k === 'stable') { at(-6.8, -4.2, 0.5);
+    for (const [x, z] of [[-1.6, -1.1], [1.6, -1.1], [-1.6, 1.1], [1.6, 1.1]]) M(CYL, mats.woodD, g, [x, 1.1, z], [0.08, 2.2 - (z > 0 ? 0.4 : 0), 0.08]);
+    M(BOX, mats.wood, g, [0, 2.05, 0], [3.6, 0.1, 2.7], [0.18, 0, 0]); for (let i = 0; i < 5; i++) M(BOX, i % 2 ? mats.woodD : mats.wood, g, [-1.5 + i * 0.75, 2.12, 0], [0.7, 0.06, 2.8], [0.18, 0, 0]);
+    M(SPH, toon('#d8b65a'), g, [-0.8, 0.3, -0.5], [0.7, 0.35, 0.5]); M(BOX, mats.woodD, g, [0.7, 0.3, 0.6], [1.1, 0.35, 0.4]); M(BOX, toon('#c9a64a'), g, [0.7, 0.45, 0.6], [1.0, 0.06, 0.32]);
+    colliders.push({ x: g.position.x - 1.4, z: g.position.z, r: 0.4 }, { x: g.position.x + 1.4, z: g.position.z, r: 0.4 }); }
+  if (k === 'cookpot') { at(2.1, -0.5, 0);
+    for (const sd of [-1, 1]) M(CYL, mats.woodD, g, [sd * 0.55, 0.55, 0], [0.04, 1.2, 0.04], [0, 0, sd * 0.2]); M(CYL, mats.woodD, g, [0, 1.12, 0], [0.035, 1.3, 0.035], [0, 0, Math.PI / 2]);
+    M(SPH, mats.iron, g, [0, 0.55, 0], [0.3, 0.26, 0.3]); M(CYL, mats.iron, g, [0, 0.76, 0], [0.24, 0.05, 0.24]); M(CYL, toon('#a86a3a'), g, [0, 0.78, 0], [0.22, 0.02, 0.22]); colliders.push({ x: g.position.x, z: g.position.z, r: 0.4 }); }
+  g.traverse(o => { if (o.isMesh) o.layers.enable(6); });
+  if (fresh) { burst(g.position.x, g.position.y + 0.6, g.position.z, 20, [0.85, 0.7, 0.45], 2.5, 2.5, 0.6); SFX.place(g.position); toast({ bedroll: 'Bedroll laid out by the tent', stable: 'A stable stands at camp', cookpot: 'A cookpot hangs by the fire' }[k]); }
+}
 const RELICS = {
   heart: { name: 'Heartstone', perk: 'Health returns three times faster away from battle.' },
   ember: { name: 'Ember Core', perk: 'Lets you forge the Sunforged Blade (Craft).' },
@@ -1301,6 +1317,7 @@ function doInteract(it) {
   else if (it.kind === 'toll') { QUEST.get('toll').st = 3; CHESTS.find(c => c.relic === 'seal').g.visible = true; SFX.ding(); toast('Quest complete: the road is clear'); if (!TEST) saveGame(); }
 }
 function syncTreasure() {   // after loading a save
+  for (const k of Object.keys(state.camp || {})) buildCamp(k, false);
   for (const [k, d] of Object.entries(QUEST.defs)) if (QUEST.get(k).st === 0 && (state.greenLog & (1 << d.site))) QUEST.get(k).st = 1;   // older saves that already found the site
   for (const c of CHESTS) { c.open = !!((state.chests || 0) & (1 << c.id)); if (c.open) { c.lid.rotation.x = -1.9; c.t = 1; }
     if (c.hidden) c.g.visible = c.open || (c.relic === 'charm' ? QUEST.get('sails').st >= 3 : QUEST.get('toll').st >= 3); }
@@ -1764,7 +1781,7 @@ const rain = (() => {
 // ================= GAME STATE =================
 const SLOTS = ['sword', 'axe', 'pick', 'torch', 'campfire', 'salve', 'whistle'];
 const NAMES = { sword: 'Sword', axe: 'Axe', pick: 'Pickaxe', torch: 'Torch', campfire: 'Campfire', salve: 'Salve', whistle: 'Whistle' };
-let state = { inv: { wood: 0, stone: 0, gel: 0, chitin: 0, torch: 3, campfire: 1, salve: 1 }, slot: 0, hp: 100, st: 100, t: 0.31, day: 1, swordLv: 1, armorLv: 1, relics: {}, q: {}, chests: 0, px: 3, pz: 5, mounted: false };
+let state = { inv: { wood: 0, stone: 0, gel: 0, chitin: 0, torch: 3, campfire: 1, salve: 1 }, slot: 0, hp: 100, st: 100, t: 0.31, day: 1, swordLv: 1, armorLv: 1, relics: {}, q: {}, chests: 0, camp: {}, px: 3, pz: 5, mounted: false };
 let slashStab = false, slashTilt = 0, padRun = false; const padMv = new THREE.Vector2();
 let time = 0, slashT = 0, slashVert = false, slashFlip = false, hitStop = 0, gust = 0;
 const mkKin = (x, z, f) => ({ px: x, pz: z, vx: 0, vz: 0, fa: 0, ra: 0, yr: 0, pf: f, sp: 0 });
@@ -2179,14 +2196,17 @@ const RECIPES = [
   { k: 'campfire', name: 'Campfire', need: { wood: 5, stone: 3 }, desc: 'Heals you nearby and keeps monsters away.' },
   { k: 'salve', name: 'Slime salve', need: { gel: 2 }, desc: 'Restores 45 health.' },
   { k: 'sword2', name: 'Chitin blade', need: { chitin: 4, stone: 6 }, desc: 'Double sword damage. One-time upgrade.' },
+  { k: 'bedroll', icon: 'campfire', name: 'Bedroll', camp: 1, need: { wood: 4, gel: 2 }, desc: 'Build at camp. Resting there leaves you well rested: faster stamina all day.' },
+  { k: 'stable', icon: 'whistle', name: 'Stable', camp: 1, need: { wood: 12, stone: 6 }, desc: 'Build at camp. Your horse answers the whistle 40% faster.' },
+  { k: 'cookpot', icon: 'salve', name: 'Cookpot', camp: 1, need: { wood: 6, stone: 4, gel: 2 }, desc: 'Build at camp. Each rest there cooks you a salve.' },
   { k: 'armor2', icon: 'campfire', name: 'Scarab-plate armour', need: { chitin: 6, stone: 6, gel: 2 }, desc: 'Take 30% less damage. One-time upgrade.' },
   { k: 'sword3', icon: 'sword2', name: 'Sunforged blade', need: { chitin: 6, stone: 10 }, desc: 'Triple sword damage. Needs the Ember Core relic.' },
 ];
-function craftDone(r) { return (r.k === 'sword2' && state.swordLv > 1) || (r.k === 'sword3' && state.swordLv > 2) || (r.k === 'armor2' && state.armorLv > 1); }
-function canCraft(r) { if (craftDone(r)) return false; if (r.k === 'sword3' && (!hasRelic('ember') || state.swordLv < 2)) return false; return Object.entries(r.need).every(([k, v]) => state.inv[k] >= v); }
+function craftDone(r) { if (r.camp) return !!(state.camp && state.camp[r.k]); return (r.k === 'sword2' && state.swordLv > 1) || (r.k === 'sword3' && state.swordLv > 2) || (r.k === 'armor2' && state.armorLv > 1); }
+function canCraft(r) { if (craftDone(r)) return false; if (r.camp && Math.hypot(P.pos.x - CAMP.x, P.pos.z - CAMP.z) > 14) return false; if (r.k === 'sword3' && (!hasRelic('ember') || state.swordLv < 2)) return false; return Object.entries(r.need).every(([k, v]) => state.inv[k] >= v); }
 function renderCraft() {
   $('rcs').innerHTML = RECIPES.map((r, i) => `<div class="rc${GP.was && i === GP.sel ? ' sel' : ''}"><img src="${ICONS[r.k] || ICONS[r.icon]}" alt=""><div><b>${r.name}</b><small>${Object.entries(r.need).map(([k, v]) => `${v} ${k}`).join(' · ')} — ${r.desc}</small></div><button data-r="${i}" ${canCraft(r) ? '' : 'disabled'}>${craftDone(r) ? 'Done' : 'Craft'}</button></div>`).join('');
-  $('rcs').querySelectorAll('button').forEach(b => b.onclick = () => { const r = RECIPES[+b.dataset.r]; if (!canCraft(r)) return; SFX.smp('crossbow_crank_2', null, 0.45); for (const [k, v] of Object.entries(r.need)) state.inv[k] -= v; if (r.k === 'sword3') { state.swordLv = 3; recolorSword(); } else if (r.k === 'armor2') { state.armorLv = 2; recolorArmor(); } else if (r.k === 'sword2') { state.swordLv = 2; recolorSword(); } else state.inv[r.k]++; toast('Crafted ' + r.name); SFX.pickup(); refreshUI(); renderCraft(); });
+  $('rcs').querySelectorAll('button').forEach(b => b.onclick = () => { const r = RECIPES[+b.dataset.r]; if (!canCraft(r)) return; SFX.smp('crossbow_crank_2', null, 0.45); for (const [k, v] of Object.entries(r.need)) state.inv[k] -= v; if (r.camp) { state.camp = state.camp || {}; state.camp[r.k] = 1; buildCamp(r.k, true); } else if (r.k === 'sword3') { state.swordLv = 3; recolorSword(); } else if (r.k === 'armor2') { state.armorLv = 2; recolorArmor(); } else if (r.k === 'sword2') { state.swordLv = 2; recolorSword(); } else state.inv[r.k]++; toast('Crafted ' + r.name); SFX.pickup(); refreshUI(); renderCraft(); });
 }
 function toggleCraft() { const c = $('craft'); const open = c.style.display !== 'block'; c.style.display = open ? 'block' : 'none'; if (open) renderCraft(); SFX.click(); }
 function recolorSword() { const b = knight.tools.sword.children[0]; b.material = toon(state.swordLv > 2 ? '#ffc46a' : '#8fb7e8', { metal: 1 }); refreshUI(); }
@@ -2268,7 +2288,11 @@ function updateRest(dt) {
   for (const e of enemies) if (!e.dead && e.pos.distanceTo(P.pos) < 18) { e.dead = true; scene.remove(e.root); }
   if (R.done >= R.left - 1e-4 || (iv.lengthSq() > 0.1 && R.done > 0.02)) {
     const full = R.done >= R.left - 1e-4; P.rest = null; P.sleeping = false; P.exhausted = false; P.idleT = 0;
-    if (full) { state.hp = 100; state.st = 100; toast(`Day ${state.day} — you wake rested`); } else toast('You get up from the fire');
+    const atCamp = Math.hypot(P.pos.x - CAMP.x, P.pos.z - CAMP.z) < 9;
+    if (full) { state.hp = 100; state.st = 100; toast(`Day ${state.day} — you wake rested`);
+      if (atCamp && state.camp && state.camp.bedroll) { state.restedDay = state.day; setTimeout(() => toast('Well rested: stamina recovers faster today'), 1600); }
+      if (atCamp && state.camp && state.camp.cookpot) setTimeout(() => gain('salve', 1, P.pos.clone().setY(P.pos.y + 1.6)), 2600); }
+    else toast('You get up from the fire');
     if (!TEST) saveGame();
   }
 }
@@ -2518,6 +2542,7 @@ function spawnEnemy() {
     const a = Math.random() * 6.28, r = 15 + Math.random() * 10; const x = base.x + Math.cos(a) * r, z = base.z + Math.sin(a) * r;
     if (Math.abs(x) > 160 || Math.abs(z) > 140) continue; const h = getH(x, z); if (h < 0.2) continue;
     if (lights.some(l => l.heal && Math.hypot(l.p.x - x, l.p.z - z) < 14)) continue;
+    if (VILLAGERS.some(v => Math.hypot(v.pos.x - x, v.pos.z - z) < 16)) continue;
     const des = sampleArr(DES, x, z), g = sampleArr(GRS, x, z);
     const r0 = Math.random(), bruteUp = enemies.some(o => o.type === 'brute' && !o.dead), forest = trees.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < 64);
     let e = null;
@@ -2907,7 +2932,122 @@ function chunkStatics() {
 chunkStatics();
 scene.traverse(o => { if (o.isMesh && !(o.isInstancedMesh && o.userData.small) && o !== water) o.layers.enable(6); });
 rcam.layers.set(6);
-function updateWildlife(dt) { updateBirds(dt); updateFish(dt); updateCrabs(dt); updateBflies(dt); updateMoths(); updateWaterFX(dt); }
+function updateWildlife(dt) { updateBirds(dt); updateFish(dt); updateCrabs(dt); updateBflies(dt); updateMoths(); updateWaterFX(dt); updateFauna(dt); updateVillagers(dt); }
+
+// ================= A WORLD THAT REACTS =================
+// ---- Greenhollow folk: walk the road, shelter from rain, go home at night, greet you
+function buildPerson(tunic, trousers, hair, hat, small = false) {
+  const root = new THREE.Group(), hips = piv(root, 0, small ? 0.6 : 0.82, 0), skin = toon('#e2b48c');
+  const torso = piv(hips, 0, 0.02, 0); M(BOX, toon(tunic), torso, [0, 0.27, 0], [0.38, 0.5, 0.24]); M(BOX, toon(trousers), hips, [0, -0.03, 0], [0.36, 0.14, 0.24]);
+  M(BOX, mats.leather, torso, [0, 0.06, 0], [0.4, 0.06, 0.26]);
+  const head = piv(torso, 0, 0.62, 0); M(SPH, skin, head, [0, 0, 0], [0.16, 0.18, 0.16]); M(SPH, toon(hair), head, [0, 0.05, -0.03], [0.17, 0.16, 0.16]);
+  for (const sd of [-1, 1]) M(SPH_L, mats.black, head, [sd * 0.06, 0.01, 0.15], 0.022);
+  if (hat) { M(CYL, toon(hat), head, [0, 0.15, 0], [0.3, 0.04, 0.3]); M(CYL, toon(hat), head, [0, 0.22, 0], [0.16, 0.14, 0.16]); }
+  const arms = [], legs = [];
+  for (const sd of [-1, 1]) { const a = piv(torso, sd * 0.24, 0.48, 0); M(CAP(0.06, 0.36), toon(tunic), a, [0, -0.2, 0]); M(SPH_L, skin, a, [0, -0.44, 0], 0.06); arms.push(a);
+    const l = piv(hips, sd * 0.1, -0.08, 0); M(CAP(0.07, small ? 0.36 : 0.52), toon(trousers), l, [0, small ? -0.26 : -0.34, 0]); M(BOX, mats.leather, l, [0, small ? -0.54 : -0.72, 0.04], [0.12, 0.09, 0.2]); legs.push(l); }
+  root.traverse(o => { if (o.isMesh) o.layers.enable(6); }); mergeStatic(root); scene.add(root);
+  return { root, hips, torso, head, arms, legs };
+}
+const VILLAGERS = (() => {
+  const mill = [1, -40.3], gate = [roadX(-21) - 1.6, -19.6], camp = [roadX(-5), -5];
+  const defs = [
+    { name: 'Hedda', look: ['#7a3b46', '#4a3a2e', '#3b2618', null], spots: [mill, [3.2, -39.5], [-1.8, -40.1], [2, -36]], shelter: [1, -40.9], home: [1, -41.6],
+      lines: { hi: ['Mind the road, knight.', 'Flour’s scarce, but there’s always bread for a traveller.'], quest: ['The sails need mending: ten wood and four stone, if you can spare it.'], done: ['Hear her turn! You did that.', 'Sevenfold grinds again, thanks to you.'], rain: ['The wheel likes the rain more than I do.'], night: ['Get to a fire, knight. The dark has teeth.'] } },
+    { name: 'Old Bram', look: ['#43574a', '#3a3328', '#c8c2b4', '#5a4630'], spots: [gate, [roadX(-23) + 1.8, -23], [roadX(-18) - 1.5, -17.5]], shelter: [roadX(-21) - 2.4, -21], home: [roadX(-21) - 3.1, -21],
+      lines: { hi: ['Seven crowns, this road cost. Nobody pays now.', 'I keep the gate. Habit, mostly.'], quest: ['Scarabs on the road again. Seven of them would make an old man sleep easy.'], done: ['The road’s clear. The strongbox is yours, as promised.'], rain: ['Rain on the stones. Sounds like coins falling.'], night: ['Wraiths walk at night. Carry a flame.'] } },
+    { name: 'Wren', look: ['#2f5a7a', '#5a4a36', '#a0522d', '#6b5a3a'], spots: [camp, [roadX(-14), -14], [roadX(-30), -30], [roadX(-38), -38]], shelter: [roadX(-21) + 2.5, -21], home: [-1.2, 2.6],
+      lines: { hi: ['Fine horse you’ve got.', 'Walked here from the coast. Gulls everywhere.', 'They say the Drowned Chapel rings at low tide.'], rain: ['Soaked through. Again.'], night: ['I’ll share your fire, if you don’t mind.'] } },
+    { name: 'Pip', small: true, look: ['#c9a032', '#5a4a36', '#6a3d20', null], spots: [[roadX(-24) + 2.5, -24.5], [roadX(-27) - 2.2, -27], [roadX(-21) + 1.2, -15.5]], shelter: [roadX(-21) + 3.1, -21.4], home: [0.4, -40.6],
+      lines: { hi: ['Are you a real knight?', 'Can I pet your horse?', 'I saw a wraith once! Probably.'], rain: ['Puddles!'], night: ['Mum says I have to go in.'] } },
+  ];
+  return defs.map((d, i) => { const look = d.look, B = buildPerson(look[0], look[1], look[2], look[3], d.small); const p0 = d.spots[0];
+    const bub = document.createElement('div'); bub.className = 'ft'; bub.style.cssText = 'position:absolute;transform:translate(-50%,-100%);background:#101923e6;border:1px solid #b39763;padding:3px 8px;font-size:13px;white-space:nowrap;color:#f9e8c5;display:none;pointer-events:none;animation:none';
+    $('hud').appendChild(bub);
+    return { ...d, ...B, pos: new V3(p0[0], getH(p0[0], p0[1]), p0[1]), face: i, mode: 'idle', t: 1 + i, tgt: null, ph: 0, wave: 0, talkCd: 0, bub, sayT: 0, greeted: -1, spot: 0 }; });
+})();
+function vSay(v, text) { v.bub.textContent = (v.small ? '' : v.name + ': ') + text; v.sayT = 3.6; v.bub.style.display = 'block'; }
+function updateVillagers(dt) {
+  const night = U.uDay.value < 0.3, rain = WX.rainL > 0.5, me = state.mounted ? HS.pos : P.pos, fast = state.mounted ? HS.speed > 7 : Math.hypot(P.vel.x, P.vel.z) > 5;
+  const r = canvas.getBoundingClientRect();
+  for (const v of VILLAGERS) {
+    const d = Math.hypot(me.x - v.pos.x, me.z - v.pos.z); v.t -= dt; v.talkCd -= dt;
+    const threat = enemies.some(e => !e.dead && e.pos.distanceToSquared(v.pos) < 64);
+    // where to be
+    let goal = null; if (night || threat) goal = v.home; else if (rain) goal = v.shelter;
+    if (goal) { v.tgt = goal; v.mode = 'walk'; }
+    else if (v.mode === 'idle' && v.t < 0) { v.spot = (v.spot + 1 + Math.floor(Math.random() * (v.spots.length - 1))) % v.spots.length; v.tgt = v.spots[v.spot]; v.mode = 'walk'; }
+    const hidden = (night || threat) && v.tgt === v.home && Math.hypot(v.pos.x - v.home[0], v.pos.z - v.home[1]) < 0.6 && v.name !== 'Wren';
+    v.root.visible = !hidden || d < 3;
+    // greet / react to the knight
+    const near = d < 4 && !P.dead && v.root.visible;
+    if (near && fast && v.talkCd < 0 && d < 3) { v.talkCd = 6; vSay(v, v.small ? 'Whoa! So fast!' : 'Whoa — easy there!'); v.jump = 0.4; }
+    else if (near && v.talkCd < 0) { v.talkCd = 18;
+      const L = v.lines, qs = v.name === 'Hedda' ? QUEST.get('sails').st : v.name === 'Old Bram' ? QUEST.get('toll').st : 0;
+      const pool = rain && L.rain ? L.rain : night && L.night ? L.night : qs === 1 && L.quest ? L.quest : qs >= 2 && L.done ? L.done : L.hi;
+      vSay(v, pool[Math.floor(Math.random() * pool.length)]); if (v.greeted !== state.day) { v.greeted = state.day; v.wave = 1.4; } }
+    // move
+    let moving = false;
+    if (v.mode === 'walk' && v.tgt) { const dx = v.tgt[0] - v.pos.x, dz = v.tgt[1] - v.pos.z, L = Math.hypot(dx, dz);
+      if (L < 0.25) { v.mode = 'idle'; v.t = 3 + Math.random() * 5; }
+      else if (!(near && !fast && v.sayT > 0)) { const sp = (rain || threat ? 2.4 : 1.1) * (v.small ? 1.25 : 1); v.pos.x += dx / L * sp * dt; v.pos.z += dz / L * sp * dt; v.face = angLerp(v.face, Math.atan2(dx, dz), 6 * dt); moving = true; } }
+    if (d < 0.75 && !state.mounted) { const k = (0.75 - d) / Math.max(d, 0.01); P.pos.x -= (v.pos.x - P.pos.x) * k * 0.5; P.pos.z -= (v.pos.z - P.pos.z) * k * 0.5; }   // you can't walk through people
+    if (near && !moving) v.face = angLerp(v.face, Math.atan2(me.x - v.pos.x, me.z - v.pos.z), 4 * dt);
+    v.pos.y = getH(v.pos.x, v.pos.z);
+    // animate
+    v.ph += dt * (moving ? (rain || threat ? 11 : 6.5) : 0); const sw = moving ? Math.sin(v.ph) : 0;
+    v.legs.forEach((l, i) => l.rotation.x = (i ? -1 : 1) * sw * 0.55); v.arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * sw * 0.45; a.rotation.z = (i ? -1 : 1) * 0.08; });
+    if (rain && moving) v.arms.forEach(a => { a.rotation.x = -2.3; a.rotation.z = 0.3 * (a === v.arms[0] ? 1 : -1); });   // hands over the head in the rain
+    if (v.wave > 0) { v.wave -= dt; v.arms[0].rotation.x = -2.6; v.arms[0].rotation.z = 0.35 + Math.sin(v.wave * 14) * 0.35; }
+    v.head.rotation.y = near ? clamp(wrapA(Math.atan2(me.x - v.pos.x, me.z - v.pos.z) - v.face), -1, 1) : Math.sin(time * 0.4 + v.face) * 0.3;
+    v.hips.position.y = (v.small ? 0.6 : 0.82) + Math.abs(sw) * 0.035 + (v.jump > 0 ? Math.sin((0.4 - v.jump) / 0.4 * Math.PI) * 0.25 : 0); if (v.jump > 0) v.jump -= dt;
+    v.torso.rotation.x = rain && moving ? 0.25 : 0;
+    v.root.position.copy(v.pos); v.root.rotation.y = v.face;
+    // speech bubble
+    if (v.sayT > 0) { v.sayT -= dt; const p = v.pos.clone().setY(v.pos.y + (v.small ? 1.7 : 2.25)).project(cam);
+      v.bub.style.left = (r.left + (p.x * 0.5 + 0.5) * r.width) + 'px'; v.bub.style.top = (r.top + (-p.y * 0.5 + 0.5) * r.height) + 'px'; v.bub.style.opacity = Math.min(1, v.sayT * 2);
+      if (v.sayT <= 0 || paused) v.bub.style.display = 'none'; }
+  }
+}
+// ---- rabbits and deer that graze, and bolt when you come charging through
+const FAUNA = [];
+function buildRabbit() { const root = new THREE.Group(), body = piv(root, 0, 0.16, 0), fur = toon('#8a6a4c');
+  M(SPH, fur, body, [0, 0, 0], [0.13, 0.12, 0.19]); M(SPH_L, toon('#f3eee6'), body, [0, 0.04, -0.19], 0.05); const head = piv(body, 0, 0.09, 0.15); M(SPH, fur, head, [0, 0, 0.03], [0.08, 0.08, 0.1]);
+  for (const sd of [-1, 1]) M(BOX, fur, head, [sd * 0.035, 0.12, -0.01], [0.03, 0.15, 0.05], [0.2, 0, sd * 0.15]);
+  root.traverse(o => { if (o.isMesh) { o.castShadow = false; } }); mergeStatic(root); scene.add(root); return { root, body, head, legs: [], kind: 'rabbit' }; }
+function buildDeer(stag) { const root = new THREE.Group(), body = piv(root, 0, 0.85, 0), fur = toon('#9a6a42'), pale = toon('#e8d8c0');
+  M(SPH, fur, body, [0, 0, 0], [0.22, 0.24, 0.55]); M(SPH_L, pale, body, [0, -0.04, -0.52], 0.09);
+  const neck = piv(body, 0, 0.12, 0.42); M(CAP(0.08, 0.36), fur, neck, [0, 0.2, 0.06], 1, [0.4, 0, 0]); const head = piv(neck, 0, 0.42, 0.18); M(SPH, fur, head, [0, 0, 0.06], [0.09, 0.1, 0.17]); M(SPH_L, mats.black, head, [0, -0.02, 0.22], 0.03);
+  for (const sd of [-1, 1]) { M(BOX, fur, head, [sd * 0.08, 0.08, -0.03], [0.1, 0.03, 0.05], [0, 0, sd * 0.4]); if (stag) { M(CYL, pale, head, [sd * 0.06, 0.2, -0.02], [0.018, 0.3, 0.018], [0.2, 0, sd * 0.4]); M(CYL, pale, head, [sd * 0.13, 0.33, 0.04], [0.015, 0.18, 0.015], [0.9, 0, sd * 0.2]); } }
+  const legs = []; for (const [x, z] of [[-0.12, 0.38], [0.12, 0.38], [-0.12, -0.38], [0.12, -0.38]]) { const l = piv(body, x, -0.12, z); M(CAP(0.035, 0.62), fur, l, [0, -0.38, 0]); legs.push(l); }
+  mergeStatic(root); scene.add(root); return { root, body, head: neck, legs, kind: 'deer' }; }
+function updateFauna(dt) {
+  const me = state.mounted ? HS.pos : P.pos, speed = state.mounted ? HS.speed : Math.hypot(P.vel.x, P.vel.z);
+  const scare = speed > 8 ? 13 : speed > 4.5 ? 7.5 : speed > 0.5 ? 3.5 : 2.2;
+  // keep a few animals around the camera
+  if (FAUNA.length < 12 && Math.random() < dt * 2) {
+    const a = Math.random() * TAU, r = 22 + Math.random() * 14, x = camFocus.x + Math.cos(a) * r, z = camFocus.z + Math.sin(a) * r;
+    if (getH(x, z) > 0.4 && sampleArr(GRS, x, z) > 0.5 && sampleArr(DES, x, z) < 0.2 && Math.hypot(x - CAMP.x, z - CAMP.z) > 12 && roadDist(x, z) > 6) {
+      const deerSpot = trees.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < 100), nD = FAUNA.filter(f => f.kind === 'deer').length;
+      const herd = deerSpot && nD < 4 ? 1 + Math.floor(Math.random() * 3) : 1;
+      for (let k = 0; k < herd; k++) { const f = deerSpot && nD < 4 ? buildDeer(k === 0 && Math.random() < 0.5) : buildRabbit();
+        Object.assign(f, { pos: new V3(x + (Math.random() - 0.5) * 3, 0, z + (Math.random() - 0.5) * 3), face: Math.random() * TAU, mode: 'graze', t: Math.random() * 3, ph: 0, vx: 0, vz: 0 }); FAUNA.push(f); } } }
+  for (let i = FAUNA.length - 1; i >= 0; i--) { const f = FAUNA[i], dx = f.pos.x - me.x, dz = f.pos.z - me.z, d = Math.hypot(dx, dz);
+    if (d > 55) { scene.remove(f.root); FAUNA.splice(i, 1); continue; }
+    const threat = d < scare || enemies.some(e => !e.dead && e.pos.distanceToSquared(f.pos) < 25) || (P.atk >= 0 && d < 6);
+    if (threat && f.mode !== 'flee') { f.mode = 'flee'; f.t = 2.5 + Math.random() * 2; const a = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.8; f.face = a; for (const o of FAUNA) if (o !== f && o.mode !== 'flee' && o.pos.distanceTo(f.pos) < 6) { o.mode = 'flee'; o.t = f.t; o.face = a + (Math.random() - 0.5) * 0.5; } }
+    f.t -= dt; let sp = 0;
+    if (f.mode === 'flee') { sp = f.kind === 'deer' ? 9 : 7; if (f.kind === 'rabbit' && Math.random() < dt * 2.5) f.face += (Math.random() - 0.5) * 1.6; if (f.t < 0) { f.mode = 'graze'; f.t = 2 + Math.random() * 4; } }
+    else if (f.mode === 'walk') { sp = f.kind === 'deer' ? 1.1 : 1.6; if (f.t < 0) { f.mode = 'graze'; f.t = 3 + Math.random() * 5; } }
+    else if (f.t < 0) { f.mode = 'walk'; f.t = 1 + Math.random() * 2; f.face += (Math.random() - 0.5) * 2; }
+    const nx = f.pos.x + Math.sin(f.face) * sp * dt, nz = f.pos.z + Math.cos(f.face) * sp * dt;
+    if (getH(nx, nz) > 0.1) { f.pos.x = nx; f.pos.z = nz; } else f.face += Math.PI * 0.6;
+    f.ph += dt * sp * (f.kind === 'deer' ? 1.6 : 2.2); f.pos.y = getH(f.pos.x, f.pos.z);
+    if (f.kind === 'rabbit') { const hop = sp > 0 ? Math.abs(Math.sin(f.ph * 2)) : 0; f.body.position.y = 0.16 + hop * (f.mode === 'flee' ? 0.3 : 0.12); f.body.rotation.x = sp > 0 ? -Math.cos(f.ph * 2) * 0.3 : 0; f.head.rotation.x = f.mode === 'graze' ? 0.4 + Math.sin(time * 9 + i) * 0.08 : 0; }
+    else { const run = f.mode === 'flee'; f.legs.forEach((l, k) => l.rotation.x = sp > 0 ? Math.sin(f.ph + (k < 2 ? 0 : Math.PI) + (k % 2) * (run ? 0.4 : Math.PI)) * (run ? 0.9 : 0.4) : 0);
+      f.body.position.y = 0.85 + (run ? Math.abs(Math.sin(f.ph)) * 0.25 : 0); f.head.rotation.x = f.mode === 'graze' ? 1.5 : run ? -0.2 : 0.2; }
+    f.root.position.copy(f.pos); f.root.rotation.y = f.face; }
+}
 
 // ================= WATER FX & LIFE =================
 const waterRocks = rocks.filter(r => r.y < 0.2 && r.y > -1.8);
@@ -3082,7 +3222,7 @@ function update(dt) {
 
   // --- stamina
   if (P.iframe > 0) P.iframe -= dt;
-  P.stT += dt; if (P.stT > 0.7) state.st = Math.min(100, state.st + 30 * (hasRelic('charm') ? 1.25 : 1) * dt);
+  P.stT += dt; if (P.stT > 0.7) state.st = Math.min(100, state.st + 30 * (hasRelic('charm') ? 1.25 : 1) * (state.restedDay === state.day && state.t < 0.8 ? 1.4 : 1) * dt);
   if (state.st <= 0) { state.st = 0; P.exhausted = true; } else if (P.exhausted && state.st > 30) P.exhausted = false;
   // --- block
   if (P.guardBreak > 0) P.guardBreak -= dt; if (P.riposte > 0) P.riposte -= dt;
@@ -3183,7 +3323,7 @@ function update(dt) {
       if (thr && !(HS.spookCd > 0) && !HS.called) { HS.spook = 1.8; HS.spookCd = 7; HS.rear = 1.25; HS.follow = false; HS.idle = null; SFX.neigh(HS.pos); HS.spookDir = Math.atan2(HS.pos.x - thr.pos.x, HS.pos.z - thr.pos.z); } }
     const toP = P.pos.clone().sub(HS.pos); toP.y = 0; const dP = toP.length();
     if (HS.spook > 0) { HS.spook -= dt; if (HS.rear <= 0) { HS.face = angLerp(HS.face, HS.spookDir, 6 * dt); HS.speed += clamp(7 - HS.speed, -12 * dt, 9 * dt); } }
-    else if (HS.called) { if (dP > 2.6) { HS.face = angLerp(HS.face, Math.atan2(toP.x, toP.z), 5 * dt); HS.speed += clamp((dP > 8 ? 11 : 4) - HS.speed, -12 * dt, 8 * dt); } else { HS.called = false; if (HS.speed > 8) { HS.skid = 0.6; SFX.snort(HS.pos); } } }
+    else if (HS.called) { if (dP > 2.6) { HS.face = angLerp(HS.face, Math.atan2(toP.x, toP.z), 5 * dt); HS.speed += clamp((dP > 8 ? 11 : 4) * (state.camp && state.camp.stable ? 1.4 : 1) - HS.speed, -12 * dt, 8 * dt); } else { HS.called = false; if (HS.speed > 8) { HS.skid = 0.6; SFX.snort(HS.pos); } } }
     else {
       if (!HS.follow && dP > 8 && !P.swim && !P.mountAnim) HS.follow = true;
       if (HS.follow && (dP < 3.6 || P.swim)) HS.follow = false;
@@ -3861,7 +4001,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); camFocus.y += 0.8; refreshUI(); applySettings(); reveal();
   $('load').textContent = 'Greenhollow · A knight, a horse, and the Old King’s Road.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
