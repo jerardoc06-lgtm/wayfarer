@@ -247,6 +247,9 @@ const tGeo = new THREE.BufferGeometry();
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
     const i = r * N + c, x = -HALF + c * CELL, z = -HALF + r * CELL, h = H[i];
     t.copy(g1).lerp(g2, fbm(x * 0.05, z * 0.05)).lerp(g3, smooth(0.55, 0.75, fbm(x * 0.09 + 5, z * 0.09)) * 0.7);
+    t.lerp(C('#8fa24a'), smooth(0.6, 0.72, fbm(x * 0.045 + 40, z * 0.045 - 12)) * 0.55);   // sun-dried patches
+    t.lerp(C('#3f6a2e'), smooth(0.58, 0.7, fbm(x * 0.03 + 50, z * 0.03)) * 0.45);           // shaded forest floor
+    t.multiplyScalar(0.94 + hash2(c * 7, r * 13) * 0.12);
     u.copy(h < 0.45 ? wet : dry).lerp(dry, smooth(0.25, 0.6, h));
     const dc = d1.clone().lerp(d2, smooth(-0.2, 0.9, RIDGE[i]) * 0.7 + smooth(2, 8, h) * 0.3);
     u.lerp(dc, DES[i]);
@@ -584,12 +587,14 @@ const mats = {
 
 // ================= TREES / ROCKS / PROPS =================
 const colliders = []; // {x,z,r,on:()=>bool}
-const oakTrunkG = mergeGeometries([prep(new THREE.CylinderGeometry(0.2, 0.34, 2.8, 7)).translate(0, 1.4, 0), prep(new THREE.CylinderGeometry(0.08, 0.14, 1.3, 5)).rotateZ(0.9).translate(0.55, 2.3, 0), prep(new THREE.CylinderGeometry(0.07, 0.12, 1.1, 5)).rotateZ(-0.8).rotateY(1.2).translate(-0.3, 2.4, 0.3)]);
+const TAU = Math.PI * 2;
+const rootFlare = (n, r, l, s0) => { const a = []; for (let i = 0; i < n; i++) { const ang = i / n * TAU + s0; a.push(prep(new THREE.ConeGeometry(r, l, 5)).rotateZ(Math.PI / 2 + 0.55).rotateY(-ang).translate(Math.cos(ang) * l * 0.35, 0.12, -Math.sin(ang) * l * 0.35)); } return a; };
+const oakTrunkG = mergeGeometries([...rootFlare(5, 0.13, 0.9, 0.3), prep(new THREE.CylinderGeometry(0.2, 0.34, 2.8, 7)).translate(0, 1.4, 0), prep(new THREE.CylinderGeometry(0.08, 0.14, 1.3, 5)).rotateZ(0.9).translate(0.55, 2.3, 0), prep(new THREE.CylinderGeometry(0.07, 0.12, 1.1, 5)).rotateZ(-0.8).rotateY(1.2).translate(-0.3, 2.4, 0.3)]);
 function oakParts(sd) { seed = sd; const p = [[0, 3.6, 0, 1.55]]; for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + rnd(), r = 1.05 + rnd() * 0.4; p.push([Math.cos(a) * r, 3.4 + (rnd() - 0.3) * 1.2, Math.sin(a) * r, 0.75 + rnd() * 0.35]); } p.push([0.2, 4.7, -0.1, 0.9]); return p; }
 const oakCanG = [canopyGeo(oakParts(11), [0, 3.6, 0]), canopyGeo(oakParts(77), [0, 3.6, 0])].map(g => g.scale(1.08, 1.12, 1.08).translate(0, 1.15, 0));
 oakTrunkG.scale(1, 1.42, 1);
 const pineG = mergeGeometries([prep(new THREE.ConeGeometry(1.5, 2.0, 7)).translate(0, 2.3, 0), prep(new THREE.ConeGeometry(1.2, 1.8, 7)).translate(0, 3.4, 0), prep(new THREE.ConeGeometry(0.85, 1.6, 7)).translate(0, 4.4, 0), prep(new THREE.ConeGeometry(0.5, 1.2, 7)).translate(0, 5.3, 0)]);
-const pineTrunkG = prep(new THREE.CylinderGeometry(0.14, 0.26, 2.0, 6)).translate(0, 1.0, 0).scale(1, 1.4, 1);
+const pineTrunkG = mergeGeometries([...rootFlare(4, 0.1, 0.7, 0.8).map(g => g.scale(1, 1 / 1.4, 1)), prep(new THREE.CylinderGeometry(0.14, 0.26, 2.0, 6)).translate(0, 1.0, 0)]).scale(1, 1.4, 1);
 pineG.scale(1, 1.4, 1);
 const stumpG = mergeGeometries([prep(new THREE.CylinderGeometry(0.3, 0.36, 0.45, 7)).translate(0, 0.22, 0)]);
 const trees = [];
@@ -641,7 +646,7 @@ for (let i = 0; i < 6000 && rocks.length < 300; i++) {
 }
 for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28 + 0.4, r = ISLE.r + 2 + (k % 3) * 2.4; const x = ISLE.x + Math.cos(a) * r, z = ISLE.z + Math.sin(a) * r; rocks.push({ x, z, y: getH(x, z), s: 0.7 + (k % 4) * 0.35, v: k % 3, ry: k, hp: 4, alive: true, resp: 0, shake: 0, des: 0, sand: 1 }); }
 const rockMeshes = rockGs.map((g, v) => { const list = rocks.filter(r => r.v === v); const m = instMesh(g, mats.rock, list.length); m.layers.enable(2); list.forEach((r, i) => { r.m = m; r.i = i; const c = r.des > 0.5 ? new THREE.Color().setHSL(0.07, 0.3, 0.55 + rnd() * 0.08) : new THREE.Color().setHSL(0.08 + rnd() * 0.05, 0.06, 0.6 + rnd() * 0.1); m.setColorAt(i, c); }); return m; });
-function placeRock(r) { if (!r.alive) { setInst(r.m, r.i, 0, -50, 0, 0, 0.001); return; } const sh = r.shake > 0 ? Math.sin(r.shake * 50) * r.shake * 0.12 : 0; const k = r.maxhp ? 0.55 + 0.45 * Math.max(0, r.hp) / r.maxhp : 1; setInst(r.m, r.i, r.x + sh, r.y + r.s * 0.12 * k, r.z, r.ry, r.s * k); }
+function placeRock(r) { if (r.moss) r.moss(r); if (!r.alive) { setInst(r.m, r.i, 0, -50, 0, 0, 0.001); return; } const sh = r.shake > 0 ? Math.sin(r.shake * 50) * r.shake * 0.12 : 0; const k = r.maxhp ? 0.55 + 0.45 * Math.max(0, r.hp) / r.maxhp : 1; setInst(r.m, r.i, r.x + sh, r.y + r.s * 0.12 * k, r.z, r.ry, r.s * k); }
 rocks.forEach(r => { r.maxhp = r.hp; placeRock(r); colliders.push({ x: r.x, z: r.z, r: r.s * 0.85, rk: r }); });
 rockMeshes.forEach(m => m.instanceColor.needsUpdate = true);
 
@@ -667,6 +672,82 @@ function pillarGeo(h, broken) {
 }
 const ruins = [[ISLE.x - 15, ISLE.z - 7, 4.2, 0], [ISLE.x + 14, ISLE.z - 9, 3.6, 1], [ISLE.x - 9, ISLE.z + 15, 3.0, 0], [ISLE.x + 11, ISLE.z + 13, 2.4, 1], [ISLE.x - 20, ISLE.z + 4, 1.8, 1], [96, 22, 4.8, 0], [101, 27, 3.0, 1], [92, 30, 2.2, 1], [118, -60, 4.0, 0]];
 for (const [x, z, h, b] of ruins) { const m = M(pillarGeo(h, b), mats.stone, scene, [x, getH(x, z) - 0.6, z], 1, [0, hash2(x, z) * 0.6, 0]); colliders.push({ x, z, r: 0.95 }); }
+
+// ================= ENVIRONMENT DETAIL =================
+{
+  seed = 9090;
+  const nearTree = (x, z, d) => trees.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < d * d);
+  const clearOf = (x, z) => Math.hypot(x - CAMP.x, z - CAMP.z) > 8 && !nearTree(x, z, 0.9) && !rocks.some(r => (r.x - x) ** 2 + (r.z - z) ** 2 < (r.s + 0.3) ** 2);
+  function scatter(n, tries, test) { const out = []; for (let i = 0; i < tries && out.length < n; i++) { const x = rnd() * 320 - 160, z = rnd() * 290 - 145; if (test(x, z)) out.push([x, z]); } return out; }
+  function nearScatter(list, n, r0, r1, test) { const out = []; for (let i = 0; i < n * 6 && out.length < n; i++) { const b = list[Math.floor(rnd() * list.length)], a = rnd() * TAU, r = r0 + rnd() * (r1 - r0); const x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r; if (test(x, z)) out.push([x, z]); } return out; }
+  const place = (geo, mat, pts, sFn, colFn, shadow = true, yOff = 0) => { const m = instMesh(geo, mat, pts.length); m.castShadow = shadow; pts.forEach(([x, z], i) => { setInst(m, i, x, getH(x, z) + yOff, z, rnd() * TAU, sFn()); if (colFn) m.setColorAt(i, colFn()); }); if (colFn) m.instanceColor.needsUpdate = true; return m; };
+  const vcM = toon('#ffffff', { vc: true });
+  const grassy = (x, z, g = 0.5) => sampleArr(GRS, x, z) > g && getH(x, z) > 0.3;
+
+  // wildflowers: green stems + coloured blooms that poke above the grass
+  const flPts = []; for (let k = 0; k < 420; k++) { const cx = rnd() * 300 - 150, cz = rnd() * 280 - 140; if (!grassy(cx, cz, 0.6)) continue; const n = 6 + Math.floor(rnd() * 12); for (let q = 0; q < n; q++) { const x = cx + (rnd() - 0.5) * 5, z = cz + (rnd() - 0.5) * 5; if (grassy(x, z, 0.5) && clearOf(x, z)) flPts.push([x, z]); } }
+  const pal = ['#f4f1e6', '#f2d04a', '#b98ae0', '#e8743a', '#e9a0c4', '#7fb0f0'];
+  const stemG = prep(new THREE.CylinderGeometry(0.014, 0.018, 0.95, 3)).translate(0, 0.47, 0), bloomG = mergeGeometries([prep(new THREE.IcosahedronGeometry(0.1, 0)).scale(1, 0.5, 1).translate(0, 0.97, 0), prep(new THREE.SphereGeometry(0.04, 4, 3)).translate(0, 1.01, 0)]);
+  if (TEST) window.__flPts = flPts;
+  const fs = flPts.map(() => 0.85 + rnd() * 0.45), fc = flPts.map(() => C(pal[Math.floor(rnd() * pal.length)]));
+  { let i = 0; place(stemG, toon('#4f7a2e'), flPts, () => fs[i++], null, false); }
+  { let i = 0, j = 0; place(bloomG, toon('#ffffff'), flPts, () => fs[i++], () => fc[j++], false); }
+
+  // mushrooms clustered at tree roots
+  const muG = mergeGeometries([colorize(prep(new THREE.CylinderGeometry(0.035, 0.045, 0.16, 5)).translate(0, 0.08, 0), '#efe6d2'), colorize(prep(new THREE.SphereGeometry(0.1, 7, 4, 0, TAU, 0, Math.PI / 2)).scale(1, 0.7, 1).translate(0, 0.15, 0), '#ffffff')]);
+  const muPts = nearScatter(trees.filter(t => t.kind === 'oak'), 260, 0.6, 1.4, (x, z) => getH(x, z) > 0.3);
+  place(muG, vcM, muPts, () => 0.7 + rnd() * 0.8, () => C(rnd() < 0.35 ? '#c8392e' : rnd() < 0.5 ? '#a8784a' : '#d9b77a'), true);
+
+  // ferns and low bushes along forest edges
+  const fernG = (() => { const a = []; for (let k = 0; k < 7; k++) { const ang = k / 7 * TAU; a.push(prep(new THREE.ConeGeometry(0.09, 0.85, 3)).scale(1, 1, 0.3).translate(0, 0.42, 0).rotateZ(0.95).rotateY(-ang)); } return mergeGeometries(a); })();
+  const bushG = canopyGeo([[0, 0.32, 0, 0.42], [0.35, 0.26, 0.1, 0.32], [-0.3, 0.24, -0.12, 0.34], [0.05, 0.22, 0.34, 0.3]], [0, 0.3, 0], 0.1);
+  place(fernG, toon('#3f7a33'), nearScatter(trees, 340, 1.2, 3.2, (x, z) => grassy(x, z, 0.4) && clearOf(x, z)), () => 1.1 + rnd() * 0.6, null, true);
+  const bushPts = nearScatter(trees, 170, 2, 4.5, (x, z) => grassy(x, z, 0.4) && clearOf(x, z));
+  place(bushG, toon('#ffffff', { vc: false }), bushPts, () => 0.7 + rnd() * 0.6, () => new THREE.Color().setHSL(0.25 + rnd() * 0.06, 0.45, 0.3 + rnd() * 0.08), true);
+
+  // pebbles on bare ground, sand and shores
+  const pebG = rockGeo(21, 0.55);
+  place(pebG, mats.rock, scatter(900, 30000, (x, z) => { const h = getH(x, z); return h > -0.6 && sampleArr(GRS, x, z) < 0.3 && clearOf(x, z); }), () => 0.05 + rnd() ** 2 * 0.14, () => new THREE.Color().setHSL(0.08, 0.08, 0.45 + rnd() * 0.25), false);
+
+  // moss caps on rocks outside the desert and beaches
+  { const list = rocks.filter(r => r.des < 0.4 && r.sand < 0.5); const m = instMesh(canopyGeo([[0, 0, 0, 0.75], [0.55, -0.12, 0.3, 0.5], [-0.5, -0.15, -0.25, 0.45], [0.1, -0.1, -0.55, 0.4]], [0, 0, 0], 0.25), toon('#557f38'), list.length); m.castShadow = false;
+    list.forEach((r, i) => { r.moss = rr => { if (!rr.alive) { setInst(m, i, 0, -50, 0, 0, 0.001); return; } const sq = [0.7, 0.55, 0.85][rr.v], k = rr.maxhp ? 0.55 + 0.45 * Math.max(0, rr.hp) / rr.maxhp : 1;
+      setInst(m, i, rr.x + rr.s * k * 0.12, rr.y + rr.s * k * (0.12 + sq * 0.82), rr.z - rr.s * k * 0.08, rr.ry * 1.7, new V3(rr.s * k * 0.5, rr.s * k * 0.2, rr.s * k * 0.45)); }; r.moss(r); }); }
+
+  // fallen mossy logs in the forests
+  const logG = mergeGeometries([colorize(prep(new THREE.CylinderGeometry(0.26, 0.3, 3.2, 8)).rotateZ(Math.PI / 2).translate(0, 0.24, 0), '#6b4a30'), colorize(prep(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 8)).rotateZ(Math.PI / 2).translate(1.61, 0.24, 0), '#c9a16a'), colorize(prep(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 8)).rotateZ(Math.PI / 2).translate(-1.61, 0.24, 0), '#c9a16a'), colorize(prep(new THREE.SphereGeometry(0.3, 7, 4, 0, TAU, 0, Math.PI / 2)).scale(3.2, 0.5, 1).translate(0.2, 0.42, 0), '#557f36')]);
+  { const pts = nearScatter(trees, 45, 3, 6, (x, z) => grassy(x, z, 0.4) && clearOf(x, z) && !nearTree(x, z, 2.2)); const m = instMesh(logG, vcM, pts.length);
+    pts.forEach(([x, z], i) => { const ry = rnd() * TAU; setInst(m, i, x, getH(x, z), z, ry, 1); const ax = Math.cos(ry), az = -Math.sin(ry); for (const o of [-1, 1]) colliders.push({ x: x + ax * o, z: z + az * o, r: 0.4 }); }); }
+
+  // reeds and cattails along the pond and the shoreline
+  const reedG = mergeGeometries([colorize(prep(new THREE.CylinderGeometry(0.012, 0.02, 1.3, 3)).translate(0, 0.65, 0), '#6f8f3a'), colorize(prep(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 5)).translate(0, 1.12, 0), '#6a4428'), colorize(prep(new THREE.ConeGeometry(0.03, 0.9, 3)).scale(1, 1, 0.3).translate(0.08, 0.45, 0).rotateZ(-0.15), '#7c9a40'), colorize(prep(new THREE.ConeGeometry(0.03, 0.8, 3)).scale(1, 1, 0.3).translate(-0.07, 0.4, 0.02).rotateZ(0.2), '#7c9a40')]);
+  place(reedG, vcM, scatter(420, 60000, (x, z) => { const h = getH(x, z); return h > -0.5 && h < 0.3 && Math.hypot(x - POND.x, z - POND.z) < POND.r * 1.6; }), () => 0.7 + rnd() * 0.6, () => new THREE.Color().setHSL(0.18, 0.15, 0.85 + rnd() * 0.15), true, -0.05);
+
+  // lily pads on the pond
+  const lilyG = mergeGeometries([colorize(prep(new THREE.CylinderGeometry(0.32, 0.32, 0.02, 10, 1, false, 0.3, TAU - 0.5)), '#4f8a3a'), colorize(prep(new THREE.IcosahedronGeometry(0.07, 0)).translate(0.1, 0.05, 0.05), '#f3d9e8')]);
+  { const pts = []; for (let i = 0; i < 400 && pts.length < 45; i++) { const a = rnd() * TAU, r = rnd() * POND.r * 0.9, x = POND.x + Math.cos(a) * r, z = POND.z + Math.sin(a) * r; if (getH(x, z) < -0.35) pts.push([x, z]); }
+    const m = instMesh(lilyG, vcM, pts.length); m.castShadow = false; pts.forEach(([x, z], i) => setInst(m, i, x, 0.015, z, rnd() * TAU, 0.6 + rnd() * 0.7)); }
+
+  // beach: shells and bleached driftwood
+  const shellG = prep(new THREE.SphereGeometry(0.08, 6, 3, 0, TAU, 0, Math.PI / 2)).scale(1, 0.45, 0.8);
+  place(shellG, toon('#ffffff'), scatter(260, 40000, (x, z) => { const h = getH(x, z); return h > -0.1 && h < 0.8 && sampleArr(SAND, x, z) > 0.6 && sampleArr(DES, x, z) < 0.3; }), () => 0.6 + rnd() * 0.8, () => C(['#f3e6d4', '#f0c9b4', '#e8d9b0', '#d9e3ea'][Math.floor(rnd() * 4)]), false);
+  const driftG = mergeGeometries([prep(new THREE.CylinderGeometry(0.12, 0.17, 2.4, 6)).rotateZ(Math.PI / 2).translate(0, 0.12, 0), prep(new THREE.CylinderGeometry(0.05, 0.08, 0.9, 5)).rotateZ(0.9).translate(0.6, 0.35, 0.05), prep(new THREE.CylinderGeometry(0.04, 0.07, 0.7, 5)).rotateZ(-1.0).rotateY(0.6).translate(-0.7, 0.3, 0.1)]);
+  place(driftG, toon('#c8b8a0'), scatter(26, 40000, (x, z) => { const h = getH(x, z); return h > 0.05 && h < 0.7 && sampleArr(SAND, x, z) > 0.7 && sampleArr(DES, x, z) < 0.2 && clearOf(x, z); }), () => 0.8 + rnd() * 0.5, null, true);
+
+  // desert: dry thorn shrubs and bleached bones
+  const shrubG = (() => { const a = []; for (let k = 0; k < 9; k++) a.push(prep(new THREE.CylinderGeometry(0.012, 0.025, 0.6 + (k % 3) * 0.15, 3)).translate(0, 0.3, 0).rotateZ(0.5 + (k % 2) * 0.35).rotateY(k * 2.4)); return mergeGeometries(a); })();
+  place(shrubG, toon('#8a6a44'), scatter(220, 40000, (x, z) => sampleArr(DES, x, z) > 0.6 && getH(x, z) > 0.4), () => 0.8 + rnd() * 0.8, null, true);
+  const boneG = mergeGeometries([prep(new THREE.CapsuleGeometry(0.045, 0.6, 2, 5)).rotateZ(Math.PI / 2).translate(0, 0.05, 0), prep(new THREE.SphereGeometry(0.16, 7, 5)).scale(1, 0.8, 1.25).translate(0.55, 0.12, 0.25), ...[0, 1, 2, 3].map(k => prep(new THREE.TorusGeometry(0.2, 0.025, 3, 8, Math.PI)).rotateY(Math.PI / 2).translate(-0.25 + k * 0.14, 0.02, 0))]);
+  place(boneG, toon('#ece2cc'), scatter(14, 30000, (x, z) => sampleArr(DES, x, z) > 0.75 && getH(x, z) > 0.4), () => 0.9 + rnd() * 0.4, null, true);
+
+  // ruins: rubble blocks and ivy
+  const rubG = prep(new THREE.BoxGeometry(0.5, 0.35, 0.45));
+  const rubPts = []; for (const [x, z] of ruins) for (let k = 0; k < 7; k++) { const a = rnd() * TAU, r = 1.2 + rnd() * 2.6; rubPts.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); }
+  const rub = instMesh(rubG, mats.stone, rubPts.length); rubPts.forEach(([x, z], i) => { const s0 = 0.5 + rnd() * 0.9; _e.set((rnd() - 0.5) * 0.6, rnd() * TAU, (rnd() - 0.5) * 0.6); _q.setFromEuler(_e); _p.set(x, getH(x, z) + 0.05, z); _s.set(s0, s0, s0); _m4.compose(_p, _q, _s); rub.setMatrixAt(i, _m4); });
+  const ivyPts = []; for (const [x, z, h] of ruins) for (let k = 0; k < 5; k++) { const a = rnd() * TAU; ivyPts.push([x + Math.cos(a) * 0.5, z + Math.sin(a) * 0.5, rnd() * h * 0.8, a]); }
+  const ivy = instMesh(canopyGeo([[0, 0, 0, 0.3], [0.15, 0.2, 0, 0.22], [-0.1, -0.22, 0.02, 0.24]], [0, 0, 0], 0.15), toon('#46792f'), ivyPts.length); ivy.castShadow = false;
+  ivyPts.forEach(([x, z, y, a], i) => setInst(ivy, i, x, getH(x, z) - 0.2 + y, z, -a, new V3(0.9, 1.4, 0.35)));
+}
 
 // ================= CAMP =================
 const lights = []; // light sources {p:V3, kind, f}
@@ -1959,7 +2040,7 @@ function footFX(x, z, ry, big, moving) {
   else if (sf === 'sand' && moving) burst(x, h + 0.05, z, big ? 4 : 2, [sampleArr(COLR, x, z) * 1.08, sampleArr(COLG, x, z) * 1.08, sampleArr(COLB, x, z) * 1.05], 1.0, 1.2, 0.7, 1, -3);
 }
 const prevLeg = [0, 0, 0, 0];
-const OW = [0, 0.5, 0.75, 0.25], OT = [0, 0.5, 0.5, 0], OG = [0.62, 0.72, 0.05, 0.15], TAU = Math.PI * 2;
+const OW = [0, 0.5, 0.75, 0.25], OT = [0, 0.5, 0.5, 0], OG = [0.62, 0.72, 0.05, 0.15];
 function update(dt) {
   time += dt; U.uTime.value = time;
   state.t += dt / DAYLEN; if (state.t >= 1) { state.t -= 1; state.day++; }
