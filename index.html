@@ -2522,6 +2522,9 @@ function setupEnemy(e, x, h, z) {
   e.showHp = 0; e.slot = (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random()); e.circle = e.type === 'scarab' ? 1 + Math.random() : 0; e.retreat = 0;
   e.root.rotation.order = 'YXZ'; e.root.position.copy(e.pos); e.root.traverse(o => o.layers.enable(4)); if (e.type !== 'wraith') mergeStatic(e.root); scene.add(e.root); enemies.push(e);
 }
+// is a world point comfortably inside the visible screen? (m = margin in NDC units, 0..1)
+const _osv = new V3();
+function onScreen(p, m = 0.1, up = 1.2) { _osv.set(p.x, p.y + up, p.z).project(cam); return Math.abs(_osv.x) < 1 - m && Math.abs(_osv.y) < 1 - m; }
 // ---- arrows loosed by archers
 const ARROWS = [], arrowG = mergeGeometries([prep(new THREE.CylinderGeometry(0.015, 0.015, 0.7, 4)).rotateX(Math.PI / 2), prep(new THREE.ConeGeometry(0.04, 0.12, 4)).rotateX(Math.PI / 2).translate(0, 0, 0.4), prep(new THREE.BoxGeometry(0.1, 0.005, 0.12)).translate(0, 0, -0.32)]);
 function fireArrow(e, target) {
@@ -2614,7 +2617,15 @@ function updateEnemies(dt) {
     if (e.hitT > 0) { e.hitT -= dt; if (e.hitT <= 0) resetGlow(e); }
     e.atkCd -= dt; if (e.stag > 0) e.stag -= dt; if (e.strike > 0) e.strike -= dt;
     const to = target.clone().sub(e.pos); to.y = 0; const dist = to.length();
-    const chase = !P.dead && dist < ({ slime: 11, scarab: 14, archer: 17, brute: 12, wraith: 15, warden: 26 }[e.type]);
+    let chase = !P.dead && dist < ({ slime: 11, scarab: 14, archer: 17, brute: 12, wraith: 15, warden: 26 }[e.type]);
+    let seen = true;
+    if (e.type === 'archer') {   // archers only notice you once they're on your screen, and only shoot from where you can see them
+      seen = onScreen(e.pos, 0.1);
+      if (chase && (seen || dist < 5)) { if (!(e.aggro > 0)) { e.atkCd = Math.max(e.atkCd, 0.9); floatText(e.pos.clone().setY(e.pos.y + 2.3), '!', '#ffd27a', true); SFX.windup('scarab', e.pos); } e.aggro = 6; }
+      else if (e.aggro > 0) e.aggro -= dt;
+      chase = chase && e.aggro > 0;
+      if (e.windup > 0 && !onScreen(e.pos, 0.02)) { e.windup = 0; resetGlow(e); e.atkCd = 0.7; }   // you stepped away mid-draw: lower the bow
+    }
     if (e.type === 'wraith' && U.uDay.value > 0.45 && !e.dying) { e.dying = 0.14; burst(e.pos.x, e.pos.y + 1, e.pos.z, 16, [0.7, 0.9, 1], 1.5, 2, 0.8); continue; }   // gone with the dawn
     if (e.type === 'warden' && !e.dying && e.hp < e.maxhp * 0.5 && (BOSS.summonT -= dt) < 0) { BOSS.summonT = 14; for (let k = 0; k < 2; k++) { const s2 = buildSlime(), a = Math.random() * TAU; setupEnemy(s2, e.pos.x + Math.cos(a) * 3, getH(e.pos.x + Math.cos(a) * 3, e.pos.z + Math.sin(a) * 3), e.pos.z + Math.sin(a) * 3); } toast('The Warden calls the tide'); }
     // telegraphed attack
@@ -2630,7 +2641,7 @@ function updateEnemies(dt) {
           if (dist < R && !P.dead) hurtPlayer(e.dmg, to.clone().normalize(), e); e.atkCd = e.type === 'brute' ? 2.4 : 1.6; e.struck = true; e.strike = 0.3; }
         else { e.kb.set(Math.sin(e.aim), 0, Math.cos(e.aim)).multiplyScalar(e.type === 'slime' ? 8 : e.type === 'warden' ? 22 : e.type === 'wraith' ? 13 : 10); if (e.type === 'slime') e.vy = 4; e.strike = e.type === 'warden' ? 0.6 : 0.28; e.struck = false; e.atkCd = e.type === 'warden' ? 1.4 : 1.3; } }
     } else if (chase && e.atkCd <= 0 && e.stag <= 0 && (e.lift <= 0 || e.type === 'wraith') && !(e.circle > 0) && !(e.retreat > 0) && (attackers < 2 || e.type === 'archer' || e.boss) &&
-        (e.type === 'archer' ? dist > 3 && dist < 12 : e.type === 'brute' ? dist < e.r + 1.7 : e.type === 'warden' ? dist < 7 : dist < e.r + 1.1)) {
+        (e.type === 'archer' ? dist > 3 && dist < 12 && seen : e.type === 'brute' ? dist < e.r + 1.7 : e.type === 'warden' ? dist < 7 : dist < e.r + 1.1)) {
       // Reserve a slot immediately, even when several enemies are ready this frame.
       if (e.type !== 'archer') attackers++;
       e.aim = dist > 0.001 ? Math.atan2(to.x, to.z) : e.face;
@@ -2648,8 +2659,12 @@ function updateEnemies(dt) {
       if (chase) {
         const torchNear = e.type === 'wraith' && SLOTS[state.slot] === 'torch' && !state.mounted && dist < 5.5;
         if (torchNear) { want.copy(to).normalize().multiplyScalar(-1.3); if (Math.random() < dt * 2) floatText(e.pos.clone().setY(e.pos.y + 2), '…', '#bfe9ff'); }
-        else if (e.type === 'archer') { const ang = Math.atan2(e.pos.x - target.x, e.pos.z - target.z) + e.slot * 0.6 * dt; const R = 8.5;
-          want.set(target.x + Math.sin(ang) * R - e.pos.x, 0, target.z + Math.cos(ang) * R - e.pos.z); if (want.length() > 1) want.normalize(); if (dist < 4) want.copy(to).normalize().multiplyScalar(-1.2); }
+        else if (e.type === 'archer') {
+          if (!seen && dist > 4) want.copy(to).normalize();   // off screen: walk in until you can see it
+          else { const ang = Math.atan2(e.pos.x - target.x, e.pos.z - target.z) + e.slot * 0.6 * dt; const R = Math.min(8.5, Math.max(4.5, e.keepR || 8.5));
+            want.set(target.x + Math.sin(ang) * R - e.pos.x, 0, target.z + Math.cos(ang) * R - e.pos.z); if (want.length() > 1) want.normalize(); if (dist < 4) want.copy(to).normalize().multiplyScalar(-1.2);
+            // shrink the orbit if its edge of the circle would leave the screen (narrow phone screens)
+            e.keepR = onScreen(e.pos, 0.2) ? Math.min(8.5, (e.keepR || 8.5) + dt) : Math.max(4.5, (e.keepR || 8.5) - 3 * dt); } }
         else if (e.retreat > 0) { e.retreat -= dt; want.copy(to).normalize().multiplyScalar(-1.2); }
         else if (dist < 6 && !e.boss && e.type !== 'brute' && (attackers >= 2 || e.circle > 0)) {
           if (e.circle > 0) e.circle -= dt;
@@ -4025,7 +4040,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); camFocus.y += 0.8; refreshUI(); applySettings(); reveal();
   $('load').textContent = 'Greenhollow · A knight, a horse, and the Old King’s Road.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { onScreen, settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
