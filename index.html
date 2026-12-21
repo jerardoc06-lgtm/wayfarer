@@ -381,12 +381,13 @@ const terrainMat = toon('#ffffff', {
       float s = sin(ph);
       float lev = 0.015 + amp*pow(max(0.0, s), 1.6) + (vn(vWPos.xz*0.7 + uTime*0.25) - 0.5)*0.03*sea;
       if (h < lev) { float d = lev - h; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56,0.86,0.82), 0.4 + 0.35*smoothstep(0.0, 0.12, d)); swFoam = step(d, 0.014 + 0.014*step(0.0, cos(ph))); }
-      else if (h < amp*0.9 + 0.02) diffuseColor.rgb *= 0.86;
+      else if (h < amp*0.9 + 0.02) { diffuseColor.rgb *= 0.84; isPud = 0.5; }
     } }`,
   fPost: `{ float cl = vn(vWPos.xz*0.03 + vec2(uTime*0.012, uTime*0.005)) * 0.7 + vn(vWPos.xz*0.08)*0.3;
     gl_FragColor.rgb *= 1.0 - 0.2*step(0.66 - 0.25*uOvercast, cl)*uDay*(1.0 - 0.5*uOvercast);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(vec3(0.42,0.52,0.68), vec3(0.97,0.98,0.94), uDay), swFoam*0.9);
-    if (isPud > 0.5) { gl_FragColor.rgb += uSky*0.14*(0.3+0.7*uDay);
+    if (isPud > 0.25 && isPud < 0.75) gl_FragColor.rgb += uSky*0.07*uDay;   // wet sand catches the sky
+    if (isPud > 0.75) { gl_FragColor.rgb += uSky*0.14*(0.3+0.7*uDay);
       if (uRain > 0.05) { vec2 cell = floor(vWPos.xz/0.8); float ph0 = uTime*1.8 + h12(cell)*7.0; float ci = floor(ph0), phs = fract(ph0);
         vec2 c = (cell + 0.25 + 0.5*vec2(h12(cell + ci*1.7), h12(cell*1.31 + ci)))*0.8;
         float ring = 1.0 - smoothstep(0.015, 0.04, abs(length(vWPos.xz - c) - phs*0.3));
@@ -396,26 +397,44 @@ const terrain = new THREE.Mesh(tGeo, terrainMat); terrain.receiveShadow = true; 
 
 // ---------- water ----------
 const RIPN = 14; const ripples = Array.from({ length: RIPN }, () => new THREE.Vector4(0, 0, -99, 1)); let ripI = 0;
+const WAKE = [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)], WAKER = { value: new THREE.Vector2(0.42, 0.85) }, ROCKN = 12, ROCKW = Array.from({ length: ROCKN }, () => new V3(9999, 9999, 0)), CHOP = { value: 0 }, GLOW = { value: 0 };
 const reflMat4 = { value: new THREE.Matrix4() }, reflTex = { value: null }, refrTexU = { value: null }, rtSizeU = { value: new THREE.Vector2(1, 1) };
 const waterMat = toon('#ffffff', {
-  kind: 'water', extraUniforms: { uRip: { value: ripples }, uReflM: reflMat4, uRefl: reflTex, uRefr: refrTexU, uRT: rtSizeU },
+  kind: 'water', extraUniforms: { uRip: { value: ripples }, uReflM: reflMat4, uRefl: reflTex, uRefr: refrTexU, uRT: rtSizeU, uWake: { value: WAKE }, uWakeR: WAKER, uRockW: { value: ROCKW }, uChop: CHOP, uGlow: GLOW },
   vHead: 'uniform mat4 uReflM; varying vec4 vRuv;\n',
-  fHead: `uniform vec4 uRip[${RIPN}]; uniform sampler2D uRefl; uniform sampler2D uRefr; uniform vec2 uRT; varying vec4 vRuv;\n`,
+  fHead: `uniform vec4 uRip[${RIPN}]; uniform sampler2D uRefl; uniform sampler2D uRefr; uniform vec2 uRT; varying vec4 vRuv; uniform vec4 uWake[2]; uniform vec2 uWakeR; uniform vec3 uRockW[${ROCKN}]; uniform float uChop; uniform float uGlow;\n`,
   fColor: `{ vec4 hm = hmap(vWPos.xz); float dep = max(0.0, -hm.r);
-    float q = floor(smoothstep(0.0, 4.5, dep)*5.0)/5.0;
-    vec3 c0=vec3(0.52,0.85,0.78), c1=vec3(0.22,0.72,0.77), c2=vec3(0.12,0.53,0.70), c3=vec3(0.08,0.36,0.58);
-    vec3 col = q<0.25 ? mix(c0,c1,q*4.0) : (q<0.6 ? mix(c1,c2,(q-0.25)/0.35) : mix(c2,c3,(q-0.6)/0.4));
+    float q = floor(smoothstep(0.0, 6.0, dep)*7.0)/7.0;
+    vec3 c0=vec3(0.46,0.84,0.78), c1=vec3(0.2,0.72,0.76), c2=vec3(0.11,0.55,0.72), c3=vec3(0.07,0.36,0.6), c4=vec3(0.05,0.24,0.45);
+    vec3 col = q<0.2 ? mix(c0,c1,q*5.0) : (q<0.45 ? mix(c1,c2,(q-0.2)/0.25) : (q<0.75 ? mix(c2,c3,(q-0.45)/0.3) : mix(c3,c4,(q-0.75)/0.25)));
+    col = mix(col, vec3(0.4,0.86,0.8), hm.b*smoothstep(0.15, 0.6, dep)*(1.0 - smoothstep(0.8, 2.2, dep))*0.4);   // bright turquoise over sand
+    float pondK = 1.0 - smoothstep(${POND.r.toFixed(1)}*1.25, ${POND.r.toFixed(1)}*1.6, length(vWPos.xz - vec2(${POND.x.toFixed(1)}, ${POND.z.toFixed(1)})));
+    col = mix(col, col*vec3(0.72,0.98,0.78) + vec3(0.02,0.05,0.0), pondK*0.75);   // greener, still pond water
     diffuseColor.rgb = mix(col, col*vec3(0.75,0.82,0.88), uRain*0.5); }`,
   fPost: `{ vec4 hm = hmap(vWPos.xz); float dep = max(0.0, -hm.r);
-    vec2 dis = vec2(vn(vWPos.xz*1.3+uTime*0.6), vn(vWPos.zx*1.3-uTime*0.5)) - 0.5;
-    float foam = 0.0;
+    float pondK = 1.0 - smoothstep(${POND.r.toFixed(1)}*1.25, ${POND.r.toFixed(1)}*1.6, length(vWPos.xz - vec2(${POND.x.toFixed(1)}, ${POND.z.toFixed(1)}))), seaK = 1.0 - smoothstep(-58.0, -42.0, vWPos.x);
+    float paw = smoothstep(0.25, 0.75, gustAt(vWPos.xz)) * smoothstep(0.45, 0.7, vn(vWPos.xz*0.9 + uWindDir.xz*uTime*1.5));   // wind cat's-paws
+    vec2 dis = (vec2(vn(vWPos.xz*1.3+uTime*0.6), vn(vWPos.zx*1.3-uTime*0.5)) - 0.5) * (1.0 + uChop*1.6 + paw*0.8);
+    float foam = 0.0, foamI = 0.0;
+    for (int i=0;i<2;i++){ vec4 m = uWake[i]; float spd = length(m.zw); if (spd < 0.4) continue;
+      vec2 dv = m.zw/spd, rel = vWPos.xz - m.xy; float al = -dot(rel, dv), la = dot(rel, vec2(-dv.y, dv.x)), R = uWakeR[i], L = 1.8 + spd*0.9;
+      if (al > -R && al < L) { float fade = 1.0 - max(al, 0.0)/L;
+        float arm = 1.0 - smoothstep(0.03, 0.08, abs(abs(la) - max(al, 0.0)*0.36 - R*0.8));
+        float lace = step(0.32, vn(vec2(al*3.5 - uTime*2.5, la*5.0)));
+        float trail = (1.0 - smoothstep(R*0.3, R*0.7, abs(la))) * step(0.55, vn(vWPos.xz*4.5 + uTime*2.0)) * step(0.0, al);
+        foamI = max(foamI, max(arm*lace*step(0.0, al), trail) * fade * min(1.0, spd/1.5));
+        dis += vec2(-dv.y, dv.x)*sign(la)*arm*fade*0.4; }
+      float dd = length(rel) - R; foamI = max(foamI, (1.0 - smoothstep(0.0, 0.07, abs(dd - 0.05*sin(uTime*9.0 + atan(rel.y, rel.x)*5.0)))) * step(0.35, vn(rel*7.0 + uTime*1.5)) * min(1.0, spd/1.2)); }
+    for (int i=0;i<${ROCKN};i++){ vec3 r = uRockW[i]; float d = length(vWPos.xz - r.xy) - r.z; if (d < -0.2 || d > 0.4) continue;
+      float band = 0.1 + 0.08*sin(uTime*1.7 + r.x*3.0) + uChop*0.12;
+      foamI = max(foamI, (1.0 - smoothstep(band*0.4, band, d)) * step(0.4 + 0.3*d/band, vn(vWPos.xz*6.0 + vec2(uTime*0.4, 0.0)))); }
     for(int i=0;i<${RIPN};i++){ vec4 r = uRip[i]; float age = uTime - r.z; if(age<0.0||age>2.6) continue;
       float wob = (vn(vWPos.xz*2.2 + r.xy*3.1)-0.5)*0.5*r.w;
       float d = length(vWPos.xz - r.xy) + wob; float rad = 0.2 + age*(1.0+0.6*r.w);
       float w = 0.05 + age*0.02; float fade = 1.0 - age/2.6;
       float ring = 1.0 - smoothstep(w*0.5, w, abs(d-rad));
       float ring2 = 1.0 - smoothstep(w*0.5, w, abs(d-rad*0.62));
-      foam = max(foam, max(ring, ring2*0.8) * fade * (0.6+0.4*r.w));
+      foamI = max(foamI, max(ring, ring2*0.8) * fade * (0.6+0.4*r.w));
       dis += (vWPos.xz - r.xy)/max(d,0.1) * ring * fade * 0.5; }
     if (uRain > 0.02) { vec2 cell = floor(vWPos.xz/1.1); float ph0 = uTime*1.6 + h12(cell)*7.0; float ci = floor(ph0); float phs = fract(ph0);
       vec2 c = (cell + 0.25 + 0.5*vec2(h12(cell + ci*1.7), h12(cell*1.31 + ci)))*1.1;
@@ -429,9 +448,12 @@ const waterMat = toon('#ffffff', {
     float caus = step(0.92, 1.0 - abs(c1 - c2)*7.0) * (1.0 - smoothstep(0.25, 2.2, dep)) * uDay * (1.0 - 0.8*uOvercast);
     under *= mix(vec3(0.58,0.9,0.96), vec3(0.4,0.68,0.78), smoothstep(0.0, 2.2, dep));
     under += vec3(0.32,0.4,0.38)*caus;
+    float rays = smoothstep(0.6, 0.8, vn(vec2(dot(vWPos.xz, vec2(0.8, 0.6))*0.7 - uTime*0.12, 0.5))) * smoothstep(0.5, 2.0, dep) * (1.0 - smoothstep(3.0, 6.5, dep));
+    under += vec3(0.06,0.1,0.09)*rays*uDay*(1.0 - 0.7*uOvercast);
     gl_FragColor.rgb = mix(under, gl_FragColor.rgb, mix(0.52, 0.97, smoothstep(0.05, 1.8, dep)));
-    vec2 ruv = vRuv.xy/vRuv.w + dis*0.014;
-    vec4 rc = texture2D(uRefl, ruv);
+    vec2 ruv = vRuv.xy/vRuv.w + dis*0.03 + vec2(sin(vWPos.z*5.0 + uTime*1.8)*0.004*(1.0 + uChop*2.0), 0.0);
+    vec4 rc = mix(texture2D(uRefl, ruv), texture2D(uRefl, ruv + vec2(0.0, 0.006 + dis.y*0.01)), 0.5);
+    rc.a *= 1.0 - 0.45*step(0.6, vn(vec2(vWPos.x*1.2, vWPos.z*7.0 + uTime*0.7)))*(0.4 + uChop);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, rc.rgb*vec3(0.75,0.88,0.92), rc.a*0.6*smoothstep(0.0, 0.4, dep));
     { float sky = (1.0 - rc.a) * smoothstep(0.4, 1.3, dep) * (1.0 - uOvercast);
       vec2 sc = floor(vWPos.xz*2.2 + dis*2.0);
@@ -442,20 +464,36 @@ const waterMat = toon('#ffffff', {
       float disc = 1.0 - smoothstep(0.95, 1.1, md);
       float zr = vWPos.z - mp.y;
       float path = step(0.0, zr) * step(abs(vWPos.x - mp.x + dis.x), 0.9 + zr*0.12) * step(0.62, vn(vec2(vWPos.x*1.6, vWPos.z*8.0 - uTime*0.6))) * (1.0 - smoothstep(4.0, 16.0, zr));
-      float glowK = max((1.0 - uDay)*0.9, uRim*uDay);
+      float glowK = max((1.0 - uDay)*0.9, uRim*uDay*smoothstep(0.35, 0.7, uRim));   // the sun's path only shows low in the sky
       vec3 gc = mix(vec3(0.88,0.92,1.0), uSunCol*1.15, uDay);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, gc, max(disc*0.75, path*0.55) * glowK * sky);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb*vec3(1.08,0.98,0.9), uRim*uDay*0.2); }
+    float calm = 1.0 - pondK*0.65;
     float sh = 1.0 - smoothstep(0.04, 0.1, dep + 0.04*sin(uTime*1.6 + vWPos.x*0.6 + vWPos.z*0.4));
-    float wv = 0.22 + 0.16*sin(uTime*0.9 + vn(vWPos.xz*0.25)*5.0);
-    float wave = (1.0 - smoothstep(0.0, 0.03, abs(dep - wv))) * step(0.45, vn(vWPos.xz*1.5 + uTime*0.2));
-    foam = max(foam, max(sh, wave));
-    float dash = step(0.9, vn(vec2(vWPos.x*2.2 + uTime*0.6, vWPos.z*11.0))) * smoothstep(0.5, 1.3, dep) * (1.0 - uRain*0.7);
-    float glint = step(0.975, vn(vec2(vWPos.x*2.5 - uTime*0.7, vWPos.z*16.0))) * smoothstep(0.5,1.0,dep) * (1.0 - uOvercast);
+    float cyc = uTime*0.9 + vn(vWPos.xz*0.25)*5.0, reach = (0.2 + 0.16*sin(cyc) + uChop*0.15)*calm;
+    float wave = (1.0 - smoothstep(0.0, 0.03, abs(dep - reach))) * step(0.4, vn(vWPos.xz*1.5 + uTime*0.2));
+    float lace = step(dep, reach) * step(0.4 + 0.45*dep/max(reach, 0.01), vn(vWPos.xz*4.0 + vec2(uTime*0.25, -cos(cyc)*0.6)));   // lacy foam left behind as the wave pulls back
+    foam = max(foam, max(sh, max(wave, lace*0.9)));
+    // rolling swells toward the beach, cresting white and breaking in the shallows
+    float ph = vWPos.x*0.5 + vn(vWPos.xz*0.045)*4.0 + vn(vWPos.xz*0.35)*0.9 - uTime*(1.0 + uChop*0.6), pp = fract(ph*0.16);
+    float swellM = seaK * smoothstep(0.2, 0.7, dep) * (1.0 - smoothstep(4.0, 7.0, dep));
+    gl_FragColor.rgb *= 1.0 + (smoothstep(0.7, 0.95, pp)*0.09 - smoothstep(0.0, 0.25, pp)*(1.0 - smoothstep(0.25, 0.5, pp))*0.05) * seaK * (1.0 - smoothstep(6.0, 9.0, dep));
+    float crestW = 0.009 + 0.016*(1.0 - smoothstep(0.3, 1.4, dep)) + uChop*0.012;
+    float crest = (1.0 - smoothstep(crestW*0.5, crestW, abs(pp - 0.955))) * step(0.5 - 0.25*uChop, vn(vec2(vWPos.z*1.1, ph*0.4))) * step(0.3, vn(vWPos.xz*3.0 + uTime*0.3));
+    foam = max(foam, crest*swellM*(1.0 - smoothstep(0.9, 1.6, dep + uChop*-0.8)));   // crests only break into foam in the shallows (or in a storm)
+    gl_FragColor.rgb += vec3(0.07,0.09,0.08)*crest*swellM*smoothstep(0.9, 1.6, dep);
+    float whitecap = step(1.0 - 0.13*uChop, vn(vWPos.xz*1.1 + uTime*vec2(0.9, 0.25))) * smoothstep(1.0, 3.0, dep) * step(0.15, uChop);
+    foam = max(foam, whitecap);
+    float dash = step(0.9 - paw*0.12, vn(vec2(vWPos.x*2.2 + uTime*0.6, vWPos.z*11.0))) * smoothstep(0.5, 1.3, dep) * (1.0 - uRain*0.7);
+    float glint = step(0.975 - 0.025*uRim*uDay, vn(vec2(vWPos.x*2.5 - uTime*0.7, vWPos.z*16.0))) * smoothstep(0.5,1.0,dep) * (1.0 - uOvercast);
+    gl_FragColor.rgb *= 1.0 - 0.07*paw;
     foam = max(foam, max(dash*0.75, glint));
-    foam = step(0.5, foam);
+    foam = step(0.5, foam); foamI = step(0.5, foamI);
     vec3 fc = mix(vec3(0.42,0.52,0.68), vec3(0.97,0.98,0.94), uDay);
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, foam*0.92);
+    vec3 glowC = vec3(0.3, 0.92, 1.0);   // plankton glow at night where the water is disturbed
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fc, glowC, uGlow*0.85), max(foam*(1.0 - glint*uGlow), 0.0)*0.92);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(fc, glowC*1.15, uGlow), foamI*0.95);
+    gl_FragColor.rgb += glowC * step(0.997, h12(floor(vWPos.xz*11.0) + floor(uTime*2.5)*0.71)) * uGlow * 0.55 * smoothstep(0.3, 1.0, dep);
     gl_FragColor.a = 1.0;
     float cl = vn(vWPos.xz*0.03 + vec2(uTime*0.012, uTime*0.005)) * 0.7 + vn(vWPos.xz*0.08)*0.3;
     gl_FragColor.rgb *= 1.0 - 0.18*step(0.66 - 0.25*uOvercast, cl)*uDay*(1.0 - 0.5*uOvercast); }`,
@@ -739,6 +777,14 @@ for (const [x, z, h, b] of ruins) { const m = M(pillarGeo(h, b), mats.stone, sce
   place(shrubG, toon('#8a6a44'), scatter(220, 40000, (x, z) => sampleArr(DES, x, z) > 0.6 && getH(x, z) > 0.4), () => 0.8 + rnd() * 0.8, null, true);
   const boneG = mergeGeometries([prep(new THREE.CapsuleGeometry(0.045, 0.6, 2, 5)).rotateZ(Math.PI / 2).translate(0, 0.05, 0), prep(new THREE.SphereGeometry(0.16, 7, 5)).scale(1, 0.8, 1.25).translate(0.55, 0.12, 0.25), ...[0, 1, 2, 3].map(k => prep(new THREE.TorusGeometry(0.2, 0.025, 3, 8, Math.PI)).rotateY(Math.PI / 2).translate(-0.25 + k * 0.14, 0.02, 0))]);
   place(boneG, toon('#ece2cc'), scatter(14, 30000, (x, z) => sampleArr(DES, x, z) > 0.75 && getH(x, z) > 0.4), () => 0.9 + rnd() * 0.4, null, true);
+
+  // underwater: swaying seaweed, rocks and starfish on the shallow floor, seen through the refracting surface
+  const weedG = (() => { const a = []; for (let k = 0; k < 5; k++) a.push(colorize(prep(new THREE.ConeGeometry(0.05, 0.7 + (k % 3) * 0.25, 3)).scale(1, 1, 0.3).translate(0, 0.35 + (k % 3) * 0.12, 0).rotateZ((k - 2) * 0.18).rotateY(k * 1.3), '#ffffff')); return mergeGeometries(a); })();
+  const uw = (lo, hi) => (x, z) => { const h = getH(x, z); return h < -lo && h > -hi; };
+  place(weedG, vcM, scatter(420, 80000, uw(0.5, 3.2)), () => 0.7 + rnd() * 0.7, () => new THREE.Color().setHSL(0.22 + rnd() * 0.12, 0.5, 0.25 + rnd() * 0.1), false);
+  place(rockGeo(33, 0.5), mats.rock, scatter(260, 80000, uw(0.4, 3.5)), () => 0.15 + rnd() ** 2 * 0.4, () => new THREE.Color().setHSL(0.1, 0.1, 0.4 + rnd() * 0.2), false);
+  const starG = mergeGeometries([0, 1, 2, 3, 4].map(k => prep(new THREE.ConeGeometry(0.035, 0.16, 3)).rotateX(Math.PI / 2).translate(0, 0.01, 0.08).rotateY(k * TAU / 5)));
+  place(starG, toon('#ffffff'), scatter(70, 60000, (x, z) => uw(0.25, 1.8)(x, z) && sampleArr(SAND, x, z) > 0.4), () => 0.8 + rnd() * 0.6, () => C(['#e8743a', '#d9534a', '#f2b04a', '#b65fa8'][Math.floor(rnd() * 4)]), false);
 
   // ruins: rubble blocks and ivy
   const rubG = prep(new THREE.BoxGeometry(0.5, 0.35, 0.45));
@@ -1166,7 +1212,7 @@ const _v2 = new THREE.Vector2();
 const QS = { pt: true, refl: true, rain: 700, reflClear: false };
 function render() {
   placeCameras();
-  const fx = [water, grass, parts.mesh, slash, slashV, slashR, slashS, prints.mesh, rain.mesh];
+  const fx = [water, grass, parts.mesh, slash, slashV, slashR, slashS, prints.mesh, rain.mesh, mist];
   const rainOn = rain.mesh.visible;
   for (const o of fx) o.visible = false;
   renderer.clippingPlanes = [clipPlane];
@@ -1180,7 +1226,7 @@ function render() {
   renderer.copyFramebufferToTexture(_v2, refrTexU.value);
   // pass B: water (refracting pass A) + effects
   let vis = scene.children.map(o => o.visible); scene.children.forEach(o => { if (!o.isLight) o.visible = false; });
-  water.visible = parts.mesh.visible = true; slash.visible = slashT > 0 && !slashVert && !slashStab; slashV.visible = slashT > 0 && slashVert; slashS.visible = slashT > 0 && slashStab; slashR.visible = slashRT > 0; rain.mesh.visible = rainOn;
+  water.visible = parts.mesh.visible = true; mist.visible = mist.material.uniforms.uK.value > 0.02; slash.visible = slashT > 0 && !slashVert && !slashStab; slashV.visible = slashT > 0 && slashVert; slashS.visible = slashT > 0 && slashStab; slashR.visible = slashRT > 0; rain.mesh.visible = rainOn;
   renderer.autoClear = false; renderer.render(scene, cam); renderer.autoClear = true;
   scene.children.forEach((o, i) => o.visible = vis[i]);
   // normals: generic override pass, then special meshes (flat terrain, wind-swayed trees)
@@ -1999,7 +2045,88 @@ function updateMoths() {
   if (U.uDay.value > 0.5) return; let n = 0;
   for (const s of lights) { if (s.p.distanceTo(P.pos) > 16 || n++ > 3) continue; for (let k = 0; k < 3; k++) { const a = time * (2.2 + k * 0.7) + k * 2.1 + s.f, r = 0.45 + 0.25 * Math.sin(time * 1.3 + k); parts.emit(s.p.x + Math.cos(a) * r, s.p.y + 0.1 + Math.sin(time * 3.1 + k) * 0.3, s.p.z + Math.sin(a) * r, 0, 0, 0, 0.045, [0.95, 0.92, 0.8], 1, 0); } }
 }
-function updateWildlife(dt) { updateBirds(dt); updateFish(dt); updateCrabs(dt); updateBflies(dt); updateMoths(); }
+function updateWildlife(dt) { updateBirds(dt); updateFish(dt); updateCrabs(dt); updateBflies(dt); updateMoths(); updateWaterFX(dt); }
+
+// ================= WATER FX & LIFE =================
+const waterRocks = rocks.filter(r => r.y < 0.2 && r.y > -1.8);
+const mist = (() => {   // dithered morning mist over the pond
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uC: { value: new THREE.Color(0.86, 0.9, 0.92) } },
+    vertexShader: 'varying vec3 vP; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+    fragmentShader: `uniform float uT; uniform float uK; uniform vec3 uC; varying vec3 vP;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      float bay(vec2 p){ vec2 q = mod(p, 4.0); int x = int(q.x), y = int(q.y); int i = x + y*4;
+        float b[16]; b[0]=0.;b[1]=8.;b[2]=2.;b[3]=10.;b[4]=12.;b[5]=4.;b[6]=14.;b[7]=6.;b[8]=3.;b[9]=11.;b[10]=1.;b[11]=9.;b[12]=15.;b[13]=7.;b[14]=13.;b[15]=5.;
+        for (int k=0;k<16;k++) if (k==i) return b[k]/16.0; return 0.0; }
+      void main(){ vec2 p = vP.xz; float d = length(p - vec2(${POND.x.toFixed(1)}, ${POND.z.toFixed(1)}));
+        float a = (n(p*0.22 + vec2(uT*0.05, uT*0.02))*0.65 + n(p*0.6 - uT*0.04)*0.35) * (1.0 - smoothstep(${(POND.r * 0.9).toFixed(1)}, ${(POND.r * 1.7).toFixed(1)}, d)) * uK;
+        if (a*1.25 < bay(gl_FragCoord.xy) + 0.12) discard; gl_FragColor = vec4(uC, 1.0); }` });
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(POND.r * 3.6, POND.r * 3.6).rotateX(-Math.PI / 2), m); g.position.set(POND.x, 0.45, POND.z); g.frustumCulled = false; g.visible = false; scene.add(g); return g;
+})();
+const WL = { fishT: 4, flies: [], striders: [], jumps: [], debris: null, rockT: 0 };
+{ // floating leaves and twigs on the pond, bobbing and drifting, pushed by wakes
+  const n = 34, g = mergeGeometries([colorize(prep(new THREE.CircleGeometry(0.09, 5)).rotateX(-Math.PI / 2).scale(1, 1, 1.6), '#ffffff')]);
+  const m = instMesh(g, toon('#ffffff'), n); m.castShadow = false; const items = [];
+  seed = 515; for (let i = 0; i < n; i++) { const a = rnd() * TAU, r = rnd() * POND.r * 0.85; items.push({ x: POND.x + Math.cos(a) * r, z: POND.z + Math.sin(a) * r, vx: 0, vz: 0, ry: rnd() * TAU, ph: rnd() * TAU });
+    m.setColorAt(i, new THREE.Color().setHSL(0.08 + rnd() * 0.12, 0.6, 0.35 + rnd() * 0.15)); }
+  m.instanceColor.needsUpdate = true; WL.debris = { m, items };
+}
+function buildFly() { const g = new THREE.Group(); M(BOX, toon('#2f8fa8', { metal: 0.6 }), g, [0, 0, 0], [0.03, 0.03, 0.22]); M(SPH_L, toon('#1d4d5a'), g, [0, 0, 0.12], 0.03);
+  const wings = [-1, 1].map(sd => { const w = piv(g, sd * 0.015, 0.015, 0.04); M(BOX, mats.white, w, [sd * 0.09, 0, 0], [0.18, 0.004, 0.04]); return w; }); g.traverse(o => { if (o.isMesh) o.castShadow = false; }); scene.add(g); return { g, wings }; }
+function buildStrider() { const g = new THREE.Group(); M(SPH_L, toon('#2a241c'), g, [0, 0.02, 0], [0.03, 0.02, 0.07]); for (const sd of [-1, 1]) for (const k of [-1, 0, 1]) M(BOX, toon('#2a241c'), g, [sd * 0.08, 0.015, k * 0.06], [0.14, 0.006, 0.006], [0, k * 0.4 * sd, 0]); g.traverse(o => { if (o.isMesh) o.castShadow = false; }); scene.add(g); return g; }
+for (let i = 0; i < 3; i++) { const f = buildFly(); WL.flies.push({ ...f, p: new V3(POND.x, 1, POND.z), t: new V3(POND.x, 1, POND.z), wait: 0 }); }
+for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, r = POND.r * (0.5 + 0.3 * Math.sin(i * 2.1)); WL.striders.push({ g: buildStrider(), x: POND.x + Math.cos(a) * r, z: POND.z + Math.sin(a) * r, vx: 0, vz: 0, f: a, t: Math.random() * 2 }); }
+const fishMat = toon('#b8c4cc', { metal: 0.7 });
+function jumpFish(x, z) { const g = new THREE.Group(); M(SPH_L, fishMat, g, [0, 0, 0], [0.06, 0.07, 0.22]); M(CONE, fishMat, g, [0, 0, -0.24], [0.07, 0.12, 0.02], [Math.PI / 2, 0, 0]); g.traverse(o => { if (o.isMesh) o.castShadow = false; }); scene.add(g);
+  const a = Math.random() * TAU; WL.jumps.push({ g, x, z, dx: Math.cos(a), dz: Math.sin(a), t: 0, dur: 0.75 + Math.random() * 0.3, h: 0.6 + Math.random() * 0.5 });
+  addRipple(x, z, 0.8); burst(x, 0.05, z, 8, [0.9, 0.96, 1], 1.4, 2.5, 0.45); SFX.step('water', new V3(x, 0, z), false); }
+function updateWaterFX(dt) {
+  const day = U.uDay.value, tt = state.t;
+  // storm chop, plankton glow, mist
+  CHOP.value = lerp(CHOP.value, clamp(WX.wind * 0.9 + WX.rainL * 0.45, 0, 1), Math.min(1, dt));
+  GLOW.value = lerp(GLOW.value, clamp((0.35 - day) / 0.3, 0, 1), Math.min(1, dt));
+  const dawn = smooth(0.17, 0.23, tt) * (1 - smooth(0.3, 0.37, tt)), mk = clamp(dawn + WX.fog * 0.6 + (WX.rainL > 0.5 ? 0.25 : 0), 0, 1) * (Math.hypot(camFocus.x - POND.x, camFocus.z - POND.z) < 60 ? 1 : 0);
+  mist.material.uniforms.uK.value = lerp(mist.material.uniforms.uK.value, mk, Math.min(1, dt * 0.5)); mist.material.uniforms.uT.value = time;
+  mist.material.uniforms.uC.value.setRGB(0.55 + 0.33 * day, 0.6 + 0.32 * day, 0.68 + 0.26 * day);
+  // wakes: knight wading/swimming and the horse in water
+  const kd = -getH(P.pos.x, P.pos.z), hd = -getH(HS.pos.x, HS.pos.z);
+  if (!state.mounted && !P.mountAnim && kd > 0.08) WAKE[0].set(P.pos.x, P.pos.z, P.vel.x, P.vel.z); else WAKE[0].set(0, 0, 0, 0);
+  if (hd > 0.1) { const f = fwd(HS.face); WAKE[1].set(HS.pos.x + f.x * 0.4, HS.pos.z + f.z * 0.4, f.x * HS.speed, f.z * HS.speed); } else WAKE[1].set(0, 0, 0, 0);
+  // foam rings around rocks standing in the water near the camera
+  WL.rockT -= dt; if (WL.rockT < 0) { WL.rockT = 0.5; const near = waterRocks.filter(r => r.alive).sort((a, b) => Math.hypot(a.x - camFocus.x, a.z - camFocus.z) - Math.hypot(b.x - camFocus.x, b.z - camFocus.z));
+    for (let i = 0; i < ROCKN; i++) { const r = near[i]; if (r && Math.hypot(r.x - camFocus.x, r.z - camFocus.z) < 30) ROCKW[i].set(r.x, r.z, r.s * 0.85); else ROCKW[i].set(9999, 9999, 0); } }
+  // splashes when sprinting, rolling or fighting in the shallows
+  if (!state.mounted && !P.swim && kd > 0.08 && kd < 1.0) { const sp = Math.hypot(P.vel.x, P.vel.z), k = (P.roll > 0 ? 2.5 : 0) + (P.sprinting && sp > 4 ? 1 : 0) + (P.atk >= 0 ? 1 : 0);
+    if (k > 0 && Math.random() < dt * 24 * k) { const a = Math.random() * TAU; parts.emit(P.pos.x + Math.cos(a) * 0.3, 0.05, P.pos.z + Math.sin(a) * 0.3, Math.cos(a) * 1.5 + P.vel.x * 0.3, 2 + Math.random() * 2.5, Math.sin(a) * 1.5 + P.vel.z * 0.3, 0.5, [0.9, 0.96, 1], 1, -9); } }
+  // floating debris
+  { const { m, items } = WL.debris, W = U.uWindDir.value; items.forEach((it, i) => {
+      it.vx += (W.x * (0.05 + gust * 0.25) - it.vx * 0.6) * dt; it.vz += (W.z * (0.05 + gust * 0.25) - it.vz * 0.6) * dt;
+      for (const w of WAKE) { const sp = Math.hypot(w.z, w.w); if (sp < 0.4) continue; const dx = it.x - w.x, dz = it.z - w.y, d = Math.hypot(dx, dz); if (d < 1.4) { it.vx += dx / d * (1.4 - d) * 2.5 * dt * sp; it.vz += dz / d * (1.4 - d) * 2.5 * dt * sp; } }
+      it.x += it.vx * dt; it.z += it.vz * dt; const dc = Math.hypot(it.x - POND.x, it.z - POND.z);
+      if (getH(it.x, it.z) > -0.08 || dc > POND.r * 1.2) { it.x -= it.vx * dt * 2; it.z -= it.vz * dt * 2; it.vx *= -0.3; it.vz *= -0.3; }
+      it.ry += (it.vx * 0.7 - it.vz * 0.5) * dt;
+      setInst(m, i, it.x, 0.02 + Math.sin(time * 1.8 + it.ph) * 0.012 * (1 + CHOP.value * 3), it.z, it.ry, 1, Math.sin(time * 1.3 + it.ph) * 0.1, 0); }); }
+  const nearPond = Math.hypot(camFocus.x - POND.x, camFocus.z - POND.z) < 40;
+  // dragonflies: dart between hover points over the pond by day
+  WL.flies.forEach((f, i) => { f.g.visible = nearPond && day > 0.4 && WX.rainL < 0.4;
+    if (!f.g.visible) return; f.wait -= dt;
+    if (f.wait < 0 && f.p.distanceTo(f.t) < 0.15) { const a = Math.random() * TAU, r = POND.r * (0.8 + Math.random() * 0.5); f.t.set(POND.x + Math.cos(a) * r, 0.5 + Math.random() * 0.9, POND.z + Math.sin(a) * r); f.wait = 0.6 + Math.random() * 1.8; }
+    const d = f.t.clone().sub(f.p), L = d.length(); if (f.wait < 0.3 || L > 0.15) f.p.addScaledVector(d, Math.min(1, dt * 6));
+    f.p.y += Math.sin(time * 9 + i) * 0.004; f.g.position.copy(f.p); if (L > 0.05) f.g.rotation.y = Math.atan2(d.x, d.z);
+    f.wings.forEach((w, k) => w.rotation.z = (k ? 1 : -1) * Math.sin(time * 70 + i) * 0.6); });
+  // water striders: skate in short glides, ringing the surface
+  WL.striders.forEach(st => { st.g.visible = nearPond && day > 0.25; if (!st.g.visible) return; st.t -= dt;
+    if (st.t < 0) { st.t = 0.8 + Math.random() * 2.2; st.f += (Math.random() - 0.5) * 2.2; st.vx = Math.sin(st.f) * 1.6; st.vz = Math.cos(st.f) * 1.6; if (Math.random() < 0.3 && Math.hypot(st.x - camFocus.x, st.z - camFocus.z) < 14) addRipple(st.x, st.z, 0.18); }
+    st.x += st.vx * dt; st.z += st.vz * dt; st.vx *= Math.exp(-3 * dt); st.vz *= Math.exp(-3 * dt);
+    const d = Math.hypot(st.x - POND.x, st.z - POND.z); if (d > POND.r * 0.85 || getH(st.x, st.z) > -0.15) { st.f += Math.PI; st.vx *= -1; st.vz *= -1; st.x += st.vx * dt * 2; st.z += st.vz * dt * 2; }
+    st.g.position.set(st.x, 0.01, st.z); st.g.rotation.y = st.f; });
+  // jumping fish near the camera
+  WL.fishT -= dt; if (WL.fishT < 0) { WL.fishT = 3 + Math.random() * 6;
+    for (let k = 0; k < 8; k++) { const a = Math.random() * TAU, r = 3 + Math.random() * 10, x = camFocus.x + Math.cos(a) * r, z = camFocus.z + Math.sin(a) * r; if (getH(x, z) < -1.2) { jumpFish(x, z); break; } } }
+  for (let i = WL.jumps.length - 1; i >= 0; i--) { const j = WL.jumps[i]; j.t += dt; const u = j.t / j.dur;
+    if (u >= 1) { const ex = j.x + j.dx * 1.3, ez = j.z + j.dz * 1.3; addRipple(ex, ez, 0.9); burst(ex, 0.05, ez, 10, [0.9, 0.96, 1], 1.6, 2.2, 0.45); scene.remove(j.g); WL.jumps.splice(i, 1); continue; }
+    j.g.position.set(j.x + j.dx * 1.3 * u, Math.sin(u * Math.PI) * j.h - 0.05, j.z + j.dz * 1.3 * u); j.g.rotation.set(-Math.cos(u * Math.PI) * 1.1, Math.atan2(j.dx, j.dz), 0, 'YXZ'); }
+}
 
 // ================= SKY =================
 const C_SUN = C('#fff0d8'), C_GOLD = C('#ffab66'), C_MOON = C('#8fa6e8'), C_SKY = C('#a8cde8'), C_SKYN = C('#33467e'), C_GR = C('#6e5c44'), C_GRN = C('#26253a'), C_SKYG = C('#e8a679');
@@ -2113,7 +2240,7 @@ function update(dt) {
     if (HS.charge > 0) for (let k = 0; k < 2; k++) { const a = Math.random() * TAU; parts.emit(HS.pos.x + Math.cos(a) * 1.2, HS.pos.y + 0.6 + Math.random() * 1.4, HS.pos.z + Math.sin(a) * 1.2, -Math.sin(HS.face) * 14, 0, -Math.cos(HS.face) * 14, 0.12, [1, 1, 0.95], 1, 0); }
   } else {
     const depth = -getH(P.pos.x, P.pos.z);
-    if (!P.swim && depth > 1.0 && !P.mountAnim) { P.swim = true; P.atk = -1; P.charge = -1; burst(P.pos.x, 0.05, P.pos.z, 12, [0.92, 0.97, 1], 2, 3, 0.5); addRipple(P.pos.x, P.pos.z, 1.1); SFX.step('water', P.pos, true); }
+    if (!P.swim && depth > 1.0 && !P.mountAnim) { P.swim = true; P.atk = -1; P.charge = -1; burst(P.pos.x, 0.05, P.pos.z, 26, [0.92, 0.97, 1], 2.6, 4.5, 0.6); addRipple(P.pos.x, P.pos.z, 1.3); addRipple(P.pos.x + 0.3, P.pos.z - 0.2, 0.8); SFX.step('water', P.pos, true); }
     else if (P.swim && depth < 0.85) P.swim = false;
     const sprint = run && !P.exhausted && want.lengthSq() > 0.01 && P.charge < 0; P.sprinting = sprint;
     if (sprint) { state.st -= 16 * dt; P.stT = 0; }
