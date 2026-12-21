@@ -58,3 +58,8 @@ python3 -m http.server 8000
 - Sword combos are four hits long.
 - Sidestep: press Roll while blocking or locked on and moving sideways.
 - Heavy hits can knock you down; you get up after a moment.
+
+
+### Credits
+- Music: *Atmospheric Adventures* by Rosentwig.
+- Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.
