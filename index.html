@@ -1064,6 +1064,18 @@ const greenSites = [
   [roadX(-21),-21,"The Toll of Seven","Seven crowns paid to build this road. On the night of the Sundering, the keeper broke the chain and let the families through."],
   [1,-43,"Sevenfold Mill","A tally on the door reads “Six sacks to the king. One to the hungry.” Someone has scratched out the six and written a zero."]
 ];
+{ // landmarks beyond Greenhollow: [x, z, name, note, radius, region]
+  const findLand = (x0, z0, test, R = 30) => { for (let r = 0; r < R; r += 1.5) for (let a = 0; a < TAU; a += 0.5) { const x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r; if (test(x, z)) return [x, z]; } return [x0, z0]; };
+  const beach = findLand(-58, -30, (x, z) => getH(x, z) > 0.3 && getH(x, z) < 1.2 && sampleArr(SAND, x, z) > 0.7 && sampleArr(DES, x, z) < 0.2, 60);
+  const bones = findLand(104, -18, (x, z) => sampleArr(DES, x, z) > 0.8 && getH(x, z) > 0.5, 40);
+  greenSites.push(
+    [ISLE.x, ISLE.z, "The Drowned Chapel", "Bells still hang in the broken arches. The tide walks in through the nave and out again, as if it came to pray.", 15, "The Isle"],
+    [POND.x, POND.z, "Stillwater", "No wind ever touches this water. The children of Greenhollow called it the King’s Mirror, and would not swim here after dark.", POND.r + 3, "Greenhollow"],
+    [96, 25, "Colonnade of the Sun", "A sundial is carved into every column, and every one is wrong by the same hour. Someone moved the sun, or the columns.", 9, "The Sunward Waste"],
+    [118, -60, "The Last Watchtower", "The beacon cup is full of sand. Cut into the lintel: “We lit it. No one came.”", 8, "The Sunward Waste"],
+    [beach[0], beach[1], "Gull’s Reach", "Driftwood stacked into the ribs of a boat that was never finished. The gulls finished it for themselves.", 9, "The Western Shore"],
+    [bones[0], bones[1], "The Bone Field", "Ribs rise out of the sand like the frame of a hall, far too large for any beast you have seen.", 10, "The Sunward Waste"]);
+}
 {
   const plaster=toon('#eee0b4'), tile=toon('#913c32'), trim=toon('#522d2a'), sail=toon('#fff0c3'), gold=toon('#edac45'), slate=toon('#696660'), pale=toon('#b6ab94'), dark=toon('#332528');
   const block=(g,m,x,y,z,w,h,d,rz=0)=>M(BOX,m,g,[x,y,z],[w,h,d],[0,0,rz]);
@@ -1213,14 +1225,88 @@ const greenSites = [
 function visitGreenhollow(){
   for(let i=0;i<greenSites.length;i++){
     const [x,z,name]=greenSites[i];
-    if(Math.hypot(P.pos.x-x,P.pos.z-z)>(i===0?11:6.5) || (state.greenLog & (1<<i))) continue;
+    if(Math.hypot(P.pos.x-x,P.pos.z-z)>(greenSites[i][4]||(i===0?11:6.5)) || (state.greenLog & (1<<i))) continue;
     state.greenLog=(state.greenLog||0)|(1<<i);
     $('discovery').textContent=name;
-    $('discoveryNote').textContent=i===0?'Greenhollow · Follow the road north':'Greenhollow · New entry in Menu → Map';
+    $('discoveryNote').textContent=i===0?'Greenhollow · Follow the road north':(greenSites[i][5]||'Greenhollow')+' · New entry in Menu → Map'; QUEST.onDiscover(i);
     $('discoveryBox').hidden=false; discoveryTime=4;
   }
 }
 let discoveryTime=0;
+// ================= TREASURE, RELICS & QUESTS =================
+const RELICS = {
+  heart: { name: 'Heartstone', perk: 'Health returns three times faster away from battle.' },
+  ember: { name: 'Ember Core', perk: 'Lets you forge the Sunforged Blade (Craft).' },
+  spur: { name: 'Swiftspur', perk: 'Your horse gallops 15% faster.' },
+  pearl: { name: 'Tidepearl', perk: 'Swimming costs half the stamina.' },
+  seal: { name: 'Seal of the Toll', perk: 'You take 20% less damage.' },
+  charm: { name: 'Millstone Charm', perk: 'Stamina recovers 25% faster.' },
+};
+const hasRelic = k => !!(state.relics && state.relics[k]);
+const CHESTS = [];
+function makeChest(x, z, loot, relic, hidden = false) {
+  const g = new THREE.Group(); const y = getH(x, z); g.position.set(x, y, z); g.rotation.y = Math.atan2(-x, -z) + Math.PI; scene.add(g);
+  const wood = mats.woodD, gold = mats.gold;
+  M(BOX, wood, g, [0, 0.22, 0], [0.82, 0.44, 0.52]); for (const sx of [-0.33, 0.33]) M(BOX, gold, g, [sx, 0.22, 0], [0.07, 0.46, 0.54]);
+  const lid = new THREE.Group(); lid.position.set(0, 0.44, -0.26); g.add(lid);
+  M(CYL, wood, lid, [0, 0.0, 0.26], [0.26, 0.82, 0.26], [0, 0, Math.PI / 2]);
+  for (const sx of [-0.33, 0.33]) M(CYL, gold, lid, [sx, 0.0, 0.26], [0.27, 0.04, 0.27], [0, 0, Math.PI / 2]);
+  M(BOX, gold, lid, [0, -0.02, 0.53], [0.12, 0.14, 0.04]);
+  g.traverse(o => { if (o.isMesh) o.layers.enable(6); });
+  const c = { x, z, g, lid, loot, relic, open: false, t: 0, hidden, id: CHESTS.length }; colliders.push({ x, z, r: 0.5 }); CHESTS.push(c); if (hidden) g.visible = false; return c;
+}
+{ const near = (x0, z0, r0 = 2.5) => { for (let r = r0; r < r0 + 12; r += 0.7) for (let a = 0.3; a < TAU; a += 0.45) { const x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r; if (getH(x, z) > 0.25 && !colliders.some(c => !c.dead && Math.hypot(c.x - x, c.z - z) < c.r + 0.8)) return [x, z]; } return [x0 + r0, z0]; };
+  const S = i => greenSites[i];
+  makeChest(...near(S(3)[0] + 3, S(3)[1] - 2), { salve: 2, gel: 2 }, 'heart');
+  makeChest(...near(S(4)[0] + POND.r + 1.5, S(4)[1], 0), { gel: 3, salve: 1 }, null);
+  makeChest(...near(S(5)[0], S(5)[1], 1.5), { stone: 4, chitin: 2 }, 'ember');
+  makeChest(...near(S(6)[0], S(6)[1], 2), { torch: 2, stone: 3 }, 'spur');
+  makeChest(...near(S(7)[0], S(7)[1], 1.5), { wood: 4, salve: 1 }, 'pearl');
+  makeChest(...near(S(8)[0], S(8)[1], 1.5), { chitin: 4, stone: 3 }, null);
+  { const t = trees.filter(t => t.kind === 'oak' && Math.hypot(t.x, t.z) > 40 && Math.hypot(t.x, t.z) < 90).sort((a, b) => a.x - b.x)[0]; if (t) makeChest(...near(t.x, t.z, 1.4), { wood: 5, torch: 2 }, null); }
+  makeChest(...near(1, -40.2, 1.2), { salve: 2, torch: 2 }, 'charm', true);              // the miller's thanks
+  makeChest(...near(roadX(-21), -18.5, 0.8), { chitin: 3, gel: 2 }, 'seal', true);     // the toll keeper's strongbox
+}
+const QUEST = {
+  defs: {
+    sails: { name: 'Mend the Sails', site: 2, text: q => q.st === 1 ? 'Leave 10 wood and 4 stone at the door of Sevenfold Mill.' : 'The mill turns again. A gift waits by the door.', target: () => [1, -40.6] },
+    toll: { name: 'Clear the Road', site: 1, text: q => q.st === 1 ? `Defeat scarabs along the old road (${Math.min(7, q.n || 0)}/7).` : q.st === 2 ? 'The road is clear. Return to the Toll of Seven.' : 'The keeper’s strongbox stands open.', target: () => [roadX(-21), -19] },
+  },
+  get(k) { state.q = state.q || {}; return state.q[k] || (state.q[k] = { st: 0 }); },
+  onDiscover(i) { for (const [k, d] of Object.entries(this.defs)) if (d.site === i && this.get(k).st === 0) { this.get(k).st = 1; toast('New quest: ' + d.name); } },
+  onKill(e) { const q = this.get('toll'); if (q.st === 1 && e.type === 'scarab') { q.n = (q.n || 0) + 1; if (q.n >= 7) { q.st = 2; toast('Quest: return to the Toll of Seven'); } else toast(`Scarabs ${q.n}/7`); } },
+  active() { for (const [k, d] of Object.entries(this.defs)) { const q = this.get(k); if (q.st === 1 || q.st === 2) return [k, d, q]; } return null; },
+};
+function loot(c) {
+  c.open = true; state.chests = (state.chests || 0) | (1 << c.id); SFX.smp('crossbow_crank_2', new V3(c.x, 0, c.z), 0.35, 1.2); SFX.ding();
+  const got = []; for (const [k, v] of Object.entries(c.loot)) { state.inv[k] = (state.inv[k] || 0) + v; got.push(`${v} ${k}`); }
+  burst(c.x, getH(c.x, c.z) + 0.6, c.z, 18, [1, 0.85, 0.4], 2.2, 2.5, 0.5, 1, -2);
+  if (c.relic) { state.relics = state.relics || {}; state.relics[c.relic] = 1; const R = RELICS[c.relic];
+    $('discovery').textContent = R.name; $('discoveryNote').textContent = 'Relic · ' + R.perk; $('discoveryBox').hidden = false; discoveryTime = 5; }
+  toast('Found ' + got.join(', ')); refreshUI(); if (!TEST) saveGame();
+}
+function nearInteract() {   // the closest thing the use button would act on
+  if (state.mounted || P.sleeping) return null;
+  for (const c of CHESTS) if (!c.open && c.g.visible && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 1.9) return { kind: 'chest', c };
+  const qs = QUEST.get('sails'); if (qs.st === 1 && Math.hypot(1 - P.pos.x, -40.6 - P.pos.z) < 2.6) return { kind: 'sails' };
+  const qt = QUEST.get('toll'); if (qt.st === 2 && Math.hypot(roadX(-21) - P.pos.x, -19 - P.pos.z) < 4) return { kind: 'toll' };
+  return null;
+}
+function doInteract(it) {
+  if (it.kind === 'chest') loot(it.c);
+  else if (it.kind === 'sails') { if (state.inv.wood < 10 || state.inv.stone < 4) { toast(`The miller asked for 10 wood and 4 stone (you have ${state.inv.wood} and ${state.inv.stone})`); return; }
+    state.inv.wood -= 10; state.inv.stone -= 4; QUEST.get('sails').st = 3; CHESTS.find(c => c.relic === 'charm').g.visible = true; millRPM = 2.4; SFX.place(P.pos); toast('Quest complete: the sails are mended'); refreshUI(); if (!TEST) saveGame(); }
+  else if (it.kind === 'toll') { QUEST.get('toll').st = 3; CHESTS.find(c => c.relic === 'seal').g.visible = true; SFX.ding(); toast('Quest complete: the road is clear'); if (!TEST) saveGame(); }
+}
+function syncTreasure() {   // after loading a save
+  for (const [k, d] of Object.entries(QUEST.defs)) if (QUEST.get(k).st === 0 && (state.greenLog & (1 << d.site))) QUEST.get(k).st = 1;   // older saves that already found the site
+  for (const c of CHESTS) { c.open = !!((state.chests || 0) & (1 << c.id)); if (c.open) { c.lid.rotation.x = -1.9; c.t = 1; }
+    if (c.hidden) c.g.visible = c.open || (c.relic === 'charm' ? QUEST.get('sails').st >= 3 : QUEST.get('toll').st >= 3); }
+}
+function updateTreasure(dt) {
+  for (const c of CHESTS) if (c.open && c.t < 1) { c.t = Math.min(1, c.t + dt * 2); c.lid.rotation.x = -1.9 * (1 - (1 - c.t) ** 3); }
+  for (const c of CHESTS) if (!c.open && c.g.visible && Math.random() < dt * 1.2 && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 14) parts.emit(c.x + (Math.random() - 0.5) * 0.7, getH(c.x, c.z) + 0.5, c.z + (Math.random() - 0.5) * 0.5, 0, 0.5, 0, 1.2, [1, 0.9, 0.5], 1, 0.02);
+}
 // ================= CHARACTERS =================
 function buildKnight() {
   const root = new THREE.Group();
@@ -1676,7 +1762,7 @@ const rain = (() => {
 // ================= GAME STATE =================
 const SLOTS = ['sword', 'axe', 'pick', 'torch', 'campfire', 'salve', 'whistle'];
 const NAMES = { sword: 'Sword', axe: 'Axe', pick: 'Pickaxe', torch: 'Torch', campfire: 'Campfire', salve: 'Salve', whistle: 'Whistle' };
-let state = { inv: { wood: 0, stone: 0, gel: 0, chitin: 0, torch: 3, campfire: 1, salve: 1 }, slot: 0, hp: 100, st: 100, t: 0.31, day: 1, swordLv: 1, px: 3, pz: 5, mounted: false };
+let state = { inv: { wood: 0, stone: 0, gel: 0, chitin: 0, torch: 3, campfire: 1, salve: 1 }, slot: 0, hp: 100, st: 100, t: 0.31, day: 1, swordLv: 1, armorLv: 1, relics: {}, q: {}, chests: 0, px: 3, pz: 5, mounted: false };
 let slashStab = false, slashTilt = 0, padRun = false; const padMv = new THREE.Vector2();
 let time = 0, slashT = 0, slashVert = false, slashFlip = false, hitStop = 0, gust = 0;
 const mkKin = (x, z, f) => ({ px: x, pz: z, vx: 0, vz: 0, fa: 0, ra: 0, yr: 0, pf: f, sp: 0 });
@@ -2091,14 +2177,18 @@ const RECIPES = [
   { k: 'campfire', name: 'Campfire', need: { wood: 5, stone: 3 }, desc: 'Heals you nearby and keeps monsters away.' },
   { k: 'salve', name: 'Slime salve', need: { gel: 2 }, desc: 'Restores 45 health.' },
   { k: 'sword2', name: 'Chitin blade', need: { chitin: 4, stone: 6 }, desc: 'Double sword damage. One-time upgrade.' },
+  { k: 'armor2', icon: 'campfire', name: 'Scarab-plate armour', need: { chitin: 6, stone: 6, gel: 2 }, desc: 'Take 30% less damage. One-time upgrade.' },
+  { k: 'sword3', icon: 'sword2', name: 'Sunforged blade', need: { chitin: 6, stone: 10 }, desc: 'Triple sword damage. Needs the Ember Core relic.' },
 ];
-function canCraft(r) { if (r.k === 'sword2' && state.swordLv > 1) return false; return Object.entries(r.need).every(([k, v]) => state.inv[k] >= v); }
+function craftDone(r) { return (r.k === 'sword2' && state.swordLv > 1) || (r.k === 'sword3' && state.swordLv > 2) || (r.k === 'armor2' && state.armorLv > 1); }
+function canCraft(r) { if (craftDone(r)) return false; if (r.k === 'sword3' && (!hasRelic('ember') || state.swordLv < 2)) return false; return Object.entries(r.need).every(([k, v]) => state.inv[k] >= v); }
 function renderCraft() {
-  $('rcs').innerHTML = RECIPES.map((r, i) => `<div class="rc${GP.was && i === GP.sel ? ' sel' : ''}"><img src="${ICONS[r.k]}" alt=""><div><b>${r.name}</b><small>${Object.entries(r.need).map(([k, v]) => `${v} ${k}`).join(' · ')} — ${r.desc}</small></div><button data-r="${i}" ${canCraft(r) ? '' : 'disabled'}>${r.k === 'sword2' && state.swordLv > 1 ? 'Done' : 'Craft'}</button></div>`).join('');
-  $('rcs').querySelectorAll('button').forEach(b => b.onclick = () => { const r = RECIPES[+b.dataset.r]; if (!canCraft(r)) return; SFX.smp('crossbow_crank_2', null, 0.45); for (const [k, v] of Object.entries(r.need)) state.inv[k] -= v; if (r.k === 'sword2') { state.swordLv = 2; recolorSword(); } else state.inv[r.k]++; toast('Crafted ' + r.name); SFX.pickup(); refreshUI(); renderCraft(); });
+  $('rcs').innerHTML = RECIPES.map((r, i) => `<div class="rc${GP.was && i === GP.sel ? ' sel' : ''}"><img src="${ICONS[r.k] || ICONS[r.icon]}" alt=""><div><b>${r.name}</b><small>${Object.entries(r.need).map(([k, v]) => `${v} ${k}`).join(' · ')} — ${r.desc}</small></div><button data-r="${i}" ${canCraft(r) ? '' : 'disabled'}>${craftDone(r) ? 'Done' : 'Craft'}</button></div>`).join('');
+  $('rcs').querySelectorAll('button').forEach(b => b.onclick = () => { const r = RECIPES[+b.dataset.r]; if (!canCraft(r)) return; SFX.smp('crossbow_crank_2', null, 0.45); for (const [k, v] of Object.entries(r.need)) state.inv[k] -= v; if (r.k === 'sword3') { state.swordLv = 3; recolorSword(); } else if (r.k === 'armor2') { state.armorLv = 2; recolorArmor(); } else if (r.k === 'sword2') { state.swordLv = 2; recolorSword(); } else state.inv[r.k]++; toast('Crafted ' + r.name); SFX.pickup(); refreshUI(); renderCraft(); });
 }
 function toggleCraft() { const c = $('craft'); const open = c.style.display !== 'block'; c.style.display = open ? 'block' : 'none'; if (open) renderCraft(); SFX.click(); }
-function recolorSword() { const b = knight.tools.sword.children[0]; b.material = toon('#8fb7e8', { metal: 1 }); refreshUI(); }
+function recolorSword() { const b = knight.tools.sword.children[0]; b.material = toon(state.swordLv > 2 ? '#ffc46a' : '#8fb7e8', { metal: 1 }); refreshUI(); }
+function recolorArmor() { mats.steel.color.set('#8f9fb6'); mats.steelD.color.set('#3c4a5e'); }   // blued scarab-plate
 let lastUI = '';
 function refreshUI() {
   for (const k of RES_K) $('r_' + k).textContent = state.inv[k];
@@ -2153,6 +2243,7 @@ function mountNow(quiet) {
 function nearestFire() { let best = null, bd = 99; for (const l of lights) if (l.heal) { const d = Math.hypot(l.p.x - P.pos.x, l.p.z - P.pos.z); if (d < bd) { bd = d; best = l; } } return [best, bd]; }
 const isNight = () => state.t > 0.76 || state.t < 0.2;
 function interact() {
+  { const it = nearInteract(); if (it) { doInteract(it); return; } }
   if (!state.mounted && !P.mountAnim && !P.sleeping) { const [f, fd] = nearestFire(), hd = P.pos.distanceTo(HS.pos); if (f && fd < 3.2 && (hd > 2.8 || fd < hd)) { tryRest(); return; } }
   toggleMount();
 }
@@ -2191,7 +2282,7 @@ function exhaustedFlash() { P.flashT = 0.35; }
 function doDodge() {
   if (!started || P.dead || P.mountAnim) return;
   if (state.mounted) { if (HS.charge <= 0 && state.st >= 25 && HS.rear <= 0) { HS.charge = 1.2; state.st -= 28; P.stT = 0; SFX.neigh(HS.pos); shake = Math.max(shake, 0.15); toast('Charge!'); } else if (state.st < 25) exhaustedFlash(); return; }
-  if (P.swim) { if (state.st < 15 || P.exhausted) { exhaustedFlash(); return; } const iv0 = inputVec(); const d0 = iv0.lengthSq() > 0.04 ? new V3(iv0.x, 0, iv0.y).normalize() : fwd(P.face); P.vel.addScaledVector(d0, 5); P.face = Math.atan2(d0.x, d0.z); state.st -= 15; P.stT = 0; addRipple(P.pos.x, P.pos.z, 1); burst(P.pos.x, 0.05, P.pos.z, 10, [0.92, 0.97, 1], 2, 2.5, 0.5); SFX.step('water', P.pos, true); return; }
+  if (P.swim) { if (state.st < 15 || P.exhausted) { exhaustedFlash(); return; } const iv0 = inputVec(); const d0 = iv0.lengthSq() > 0.04 ? new V3(iv0.x, 0, iv0.y).normalize() : fwd(P.face); P.vel.addScaledVector(d0, 5); P.face = Math.atan2(d0.x, d0.z); state.st -= hasRelic('pearl') ? 7.5 : 15; P.stT = 0; addRipple(P.pos.x, P.pos.z, 1); burst(P.pos.x, 0.05, P.pos.z, 10, [0.92, 0.97, 1], 2, 2.5, 0.5); SFX.step('water', P.pos, true); return; }
   if (P.roll > 0) return; if (state.st < 18 || P.exhausted) { exhaustedFlash(); return; }
   const iv = inputVec(); const dir = iv.lengthSq() > 0.04 ? new V3(iv.x, 0, iv.y).normalize() : fwd(P.face);
   if ((P.block || P.lock) && Math.abs(dir.dot(fwd(P.face))) < 0.6 && !(P.side > 0)) { P.side = 0.26; P.sideDir = dir; P.iframe = 0.2; state.st -= 12; P.stT = 0; SFX.step(surf(P.pos.x, P.pos.z), P.pos, false); return; }
@@ -2370,7 +2461,7 @@ function killEnemy(e) {
   const y = e.pos.y + e.lift + 0.4;
   burst(e.pos.x, y, e.pos.z, 34, e.type === 'slime' ? [0.45, 0.85, 0.3] : [0.25, 0.32, 0.55], 4, 4, 0.9, 1);
   burst(e.pos.x, y, e.pos.z, 12, [1, 1, 1], 2, 3, 0.4);
-  SFX.kill(e.type, e.pos);
+  SFX.kill(e.type, e.pos); QUEST.onKill(e);
   const n = 1 + (Math.random() < 0.4 ? 1 : 0); gain(e.type === 'slime' ? 'gel' : 'chitin', n, e.pos.clone().setY(e.pos.y + 1.2));
 }
 function updateEnemies(dt) {
@@ -2464,7 +2555,7 @@ function hurtPlayer(d, dir, src) {
     if (state.st <= 0) { state.st = 0; P.guardBreak = 0.9; P.block = false; P.flinch = 0.3; floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Guard broken', '#ff9a7a'); SFX.smp('shield_break_1', P.pos, 0.6); d = Math.round(d * 0.5); }
     else { floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Blocked', '#d8dde4'); rumble(80, 0.3, 0.4); return; }
   }
-  if (P.inv > 0 || P.dead || P.mountAnim || P.sleeping) return; state.hp -= d; P.inv = 0.7; P.flinch = 0.3; shake = 0.25; hitStop = Math.max(hitStop, 0.05); $('hurt').style.opacity = settings.calm ? 0.4 : 1; setTimeout(() => $('hurt').style.opacity = 0, 180);
+  if (P.inv > 0 || P.dead || P.mountAnim || P.sleeping) return; d = Math.max(1, Math.round(d * (state.armorLv > 1 ? 0.7 : 1) * (hasRelic('seal') ? 0.8 : 1))); state.hp -= d; P.inv = 0.7; P.flinch = 0.3; shake = 0.25; hitStop = Math.max(hitStop, 0.05); $('hurt').style.opacity = settings.calm ? 0.4 : 1; setTimeout(() => $('hurt').style.opacity = 0, 180);
   const base = state.mounted ? HS.pos : P.pos; floatText(base.clone().setY(base.y + 2.4), '-' + d, '#ff7a6a');
   if (!state.mounted) P.vel.addScaledVector(dir, 7);
   { const f = fwd(P.face); P.hitF = dir.x * f.x + dir.z * f.z; P.hitR = dir.x * f.z - dir.z * f.x; }
@@ -2873,7 +2964,7 @@ function update(dt) {
 
   // --- stamina
   if (P.iframe > 0) P.iframe -= dt;
-  P.stT += dt; if (P.stT > 0.7) state.st = Math.min(100, state.st + 30 * dt);
+  P.stT += dt; if (P.stT > 0.7) state.st = Math.min(100, state.st + 30 * (hasRelic('charm') ? 1.25 : 1) * dt);
   if (state.st <= 0) { state.st = 0; P.exhausted = true; } else if (P.exhausted && state.st > 30) P.exhausted = false;
   // --- block
   if (P.guardBreak > 0) P.guardBreak -= dt; if (P.riposte > 0) P.riposte -= dt;
@@ -2915,7 +3006,7 @@ function update(dt) {
   const want = new V3(iv.x, 0, iv.y);
   if (P.mountAnim) { HS.speed = Math.max(0, HS.speed - 20 * dt); HS.pos.y = getH(HS.pos.x, HS.pos.z); }
   else if (state.mounted) {
-    const mag = want.length(); const top = run ? 12 : 3.8;
+    const mag = want.length(); const top = (run ? 12 : 3.8) * (hasRelic('spur') ? 1.15 : 1);
     let target = mag > 0.05 ? top * Math.min(1, mag * 1.2) : 0;
     if (HS.rear > 0 || HS.skid > 0) target = 0;
     if (HS.charge > 0) { HS.charge -= dt; target = 16.5; }
@@ -3350,7 +3441,7 @@ function update(dt) {
   const stTxt = exposed ? (WX.sandL > 0.4 ? 'Sandblasted — find shelter by a fire' : 'Cold — warm up by a fire') : '';
   if ($('status').textContent !== stTxt) $('status').textContent = stTxt;
   if (exposed) { if (state.hp > 15) state.hp = Math.max(15, state.hp - dt * 0.9); }
-  else if (!P.dead && state.hp < 100) state.hp = Math.min(100, state.hp + dt * (nearFire ? 8 : 0.6));
+  else if (!P.dead && state.hp < 100) state.hp = Math.min(100, state.hp + dt * (nearFire ? 8 : 0.6) * (hasRelic('heart') && !enemies.some(e => !e.dead && e.pos.distanceToSquared(P.pos) < 144) ? 3 : 1));
 
   // --- wind life: leaves, sand wisps, fireflies
   const fc = camFocus;
@@ -3407,6 +3498,7 @@ function update(dt) {
     if(discoveryTime>0) $('discoveryBox').style.opacity=String(Math.min(1,(4-discoveryTime)*4,discoveryTime*1.6));
     if(discoveryTime>0 && (discoveryTime-=dt)<=0) $('discoveryBox').hidden=true;
     if(expT<=dt) visitGreenhollow();
+    updateTreasure(dt);
   }
   expT -= dt; if (expT <= 0) { expT = 0.5; reveal(); updateCompass(); if (paused && $('menu').dataset.tab === 'map') drawMap();
     let rev = 0.06; for (const r of ruins) if (Math.hypot(r[0] - P.pos.x, r[1] - P.pos.z) < 9) rev = 0.55;
@@ -3447,10 +3539,11 @@ function update(dt) {
   saveT -= dt; if (saveT <= 0) { saveT = 10; if (started && !P.dead && !P.mountAnim && !TEST) saveGame(); }
   const pr = $('prompt'); const nearH = !state.mounted && !P.mountAnim && P.pos.distanceTo(HS.pos) < 2.8;
   const [nfl, nfd] = nearestFire(); const canRest = !state.mounted && nfl && nfd < 3.2 && !nearH;
-  const ptxt = state.mounted || P.sleeping ? '' : nearH ? (isTouch ? 'Tap Ride to mount' : 'E · Mount horse') : canRest ? (isNight() ? (isTouch ? 'Tap Rest to sleep until morning' : 'E · Rest until morning') : 'Warming by the fire') : '';
+  const it = nearInteract(); const itxt = !it ? '' : it.kind === 'chest' ? (isTouch ? 'Tap Open' : 'E · Open chest') : it.kind === 'sails' ? (isTouch ? 'Tap Give · 10 wood, 4 stone' : 'E · Leave 10 wood and 4 stone') : (isTouch ? 'Tap Report' : 'E · Report the road clear');
+  const ptxt = itxt ? itxt : state.mounted || P.sleeping ? '' : nearH ? (isTouch ? 'Tap Ride to mount' : 'E · Mount horse') : canRest ? (isNight() ? (isTouch ? 'Tap Rest to sleep until morning' : 'E · Rest until morning') : 'Warming by the fire') : '';
   if (expT>=.45) $('hud').classList.toggle('exploring', state.hp>=95 && P.atk<0 && !P.block && !enemies.some(e=>!e.dead && e.pos.distanceToSquared(P.pos)<81));
   pr.style.display = ptxt ? 'block' : 'none'; if (pr.textContent !== ptxt) pr.textContent = ptxt;
-  $('mnt').textContent = state.mounted ? 'Off' : canRest ? 'Rest' : 'Ride';
+  $('mnt').textContent = it ? (it.kind === 'chest' ? 'Open' : it.kind === 'sails' ? 'Give' : 'Report') : state.mounted ? 'Off' : canRest ? 'Rest' : 'Ride';
 }
 
 // ================= SETTINGS / MENU / MAP / PHOTO =================
@@ -3560,21 +3653,27 @@ function drawMap() {
   }
   c.stroke();c.restore();
   const entries = greenSites.filter((_,i)=>state.greenLog & (1<<i));
-  $('greenJournal').innerHTML = '<b style="color:var(--gold)">ELDERMERE · GREENHOLLOW</b>' + entries.map(([x,z,name,note])=>{
+  const qhtml = Object.entries(QUEST.defs).map(([k, d]) => { const q = QUEST.get(k); return q.st ? `<div style="margin-top:6px"><b style="color:${q.st === 3 ? '#9aa58a' : '#ffd47b'}">${q.st === 3 ? '✓ ' : '◆ '}${d.name}</b>${d.text(q)}</div>` : ''; }).join('');
+  const rel = Object.entries(RELICS).filter(([k]) => hasRelic(k)).map(([k, r]) => `<div style="margin-top:6px"><b style="color:#f2b8ff">✦ ${r.name}</b>${r.perk}</div>`).join('');
+  const nRel = Object.keys(RELICS).filter(hasRelic).length, nSite = greenSites.filter((_, i) => state.greenLog & (1 << i)).length;
+  $('greenJournal').innerHTML = `<b style="color:var(--gold)">ELDERMERE · JOURNAL</b><small style="color:var(--dim)">Places ${nSite}/${greenSites.length} · Relics ${nRel}/${Object.keys(RELICS).length}</small>` + (qhtml ? '<b style="margin-top:8px;color:var(--gold)">Quests</b>' + qhtml : '') + (rel ? '<b style="margin-top:8px;color:var(--gold)">Relics</b>' + rel : '') + '<b style="margin-top:8px;color:var(--gold)">Places</b>' + entries.map(([x,z,name,note])=>{
     const ix=greenSites.findIndex(s=>s[2]===name);
     c.save();c.translate(mx(x),my(z));
     c.fillStyle='#fff0be'; c.strokeStyle='#3b261c'; c.lineWidth=1.2;
-    const icon=new Path2D(['M-5 3L0 -4L5 3Z M0 -4L0 3','M-5 3V-3H-2V3Z M2 3V-3H5V3Z','M-3 4L-2 -2H2L3 4Z M-4 -5L4 2M4 -5L-4 2'][ix]);
+    const icon=new Path2D(['M-5 3L0 -4L5 3Z M0 -4L0 3','M-5 3V-3H-2V3Z M2 3V-3H5V3Z','M-3 4L-2 -2H2L3 4Z M-4 -5L4 2M4 -5L-4 2'][ix]||'M0 -5L4 0L0 5L-4 0Z');
     c.fill(icon);c.stroke(icon);c.restore();
     return '<div style="margin-top:6px"><b style="color:#9ceed7">'+name+'</b>'+note+'</div>';
   }).join('');
   for (const l of lights) dot(l.p.x, l.p.z, '#ff9a3a', l.kind === 'fire' ? 3 : 2);
   dot(HS.pos.x, HS.pos.z, '#8a5a3a', 4); dot(P.pos.x, P.pos.z, '#331e13', 7); dot(P.pos.x, P.pos.z, '#ffd25a', 5);
 }
-function updateCompass() {
-  const dx = CAMP.x - P.pos.x, dz = CAMP.z - P.pos.z, d = Math.hypot(dx, dz), show = d > 25 && !paused && !photo;
+function updateCompass() {   // points to the active quest when there is one, otherwise home to camp
+  const A = QUEST.active(); let tx = CAMP.x, tz = CAMP.z, label = 'Camp', min = 25;
+  if (A) { const [k, d, q] = A; if (!(k === 'sails' && q.st === 2)) { [tx, tz] = d.target(); label = d.name; min = 6; } }
+  if (A && A[0] === 'toll' && A[2].st === 1) { tx = CAMP.x; tz = CAMP.z; label = 'Camp'; min = 25; }
+  const dx = tx - P.pos.x, dz = tz - P.pos.z, d = Math.hypot(dx, dz), show = d > min && !paused && !photo;
   $('compass').style.display = show ? 'flex' : 'none'; if (!show) return;
-  $('cArrow').style.transform = `rotate(${Math.atan2(dx, -dz)}rad)`; const t = `Camp ${Math.round(d)} m`; if ($('cTxt').textContent !== t) $('cTxt').textContent = t;
+  $('cArrow').style.transform = `rotate(${Math.atan2(dx, -dz)}rad)`; const t = `${label} ${Math.round(d)} m`; if ($('cTxt').textContent !== t) $('cTxt').textContent = t;
 }
 
 // ================= SAVE =================
@@ -3611,7 +3710,7 @@ function applySave(d) {
     }
     P.kin = mkKin(P.pos.x, P.pos.z, P.face); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face);
     for (const [k, x, z, lf] of d.placed || []) { const src = (k === 'fire' ? makeFire : makeTorch)(x, z, true); if (lf) src.life = lf; }
-    if (state.swordLv > 1) recolorSword();
+    if (state.swordLv > 1) recolorSword(); if (state.armorLv > 1) recolorArmor(); syncTreasure();
     if (wasM) { HS.pos.copy(P.pos); HS.face = P.face; mountNow(true); }
     if (d.wx) setWeather(d.wx);
     if (d.ex) unpackExp(d.ex);
@@ -3644,7 +3743,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); camFocus.y += 0.8; refreshUI(); applySettings(); reveal();
   $('load').textContent = 'Greenhollow · A knight, a horse, and the Old King’s Road.';
-  if (TEST) { $('intro').style.display = 'none'; window.__g = { sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; window.__g = { QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));

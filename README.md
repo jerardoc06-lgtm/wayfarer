@@ -60,6 +60,12 @@ python3 -m http.server 8000
 - Heavy hits can knock you down; you get up after a moment.
 
 
+### Exploration
+- 9 landmarks to discover, each with a journal entry (Menu → Map).
+- Treasure chests at landmarks; some hold relics with lasting perks.
+- Quests: *Mend the Sails* at Sevenfold Mill and *Clear the Road* at the Toll of Seven.
+- Upgrades: Chitin blade → Sunforged blade (needs the Ember Core), and Scarab-plate armour.
+
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
 - Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.
