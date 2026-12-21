@@ -70,8 +70,24 @@ python3 -m http.server 8000
 - Slimes and scarabs, plus bone archers (keep their distance and shoot; block to deflect arrows), mossback brutes (slow ground slams) and night wraiths (afraid of torchlight).
 - Boss: the Drowned Warden at the Drowned Chapel guards the chapel's sealed chest.
 
+### A world that reacts
+- Greenhollow villagers (Hedda at the mill, Old Bram at the toll gate, Wren the traveller, young Pip) walk the road, shelter from rain and enemies, go home at night and greet you.
+- Rabbits and deer graze and bolt when you charge through.
+- Camp upgrades crafted at camp: Bedroll (well rested), Stable (faster horse whistle), Cookpot (a salve each rest).
+
+### Talking to villagers
+Walk up to a villager and press Talk (E, X on a controller, or the Talk button on a phone), then pick what to say.
+- Hedda gives *Mend the Sails*; Old Bram gives *Clear the Road* and tells the gate's story; Wren trades supplies and shares rumours; Pip wants to meet your horse.
+- A gold marker floats over anyone with a quest to give or hand in.
+- Pixel portraits blink, talk and change expression; each villager has their own voice; text pauses, shakes or whispers; the camera frames you both and villagers gesture as they speak.
+
+### Satchel and menus
+- Satchel (I / Tab, D-pad up, Bag button, or tap your health panel on a phone): gear, materials, relics and camp upgrades.
+- Controller works in every menu: stick or D-pad to move, A select, B back, LB / RB tabs, left / right on sliders.
+
+### Phone settings
+- Vibration, aim assist, left-handed layout, interface size and button size (Menu → Settings).
+
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
 - Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.
-
-Conversations have pixel portraits that blink, talk and change expression, a voice for each villager, text that pauses, shakes or whispers, a camera that frames you both, and villagers who gesture as they speak.
