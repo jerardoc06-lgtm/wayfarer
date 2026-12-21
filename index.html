@@ -329,7 +329,7 @@ h2,h3{font-family:var(--serif)}
 #bar div.on{background-image:var(--ui-slotOn)!important;transform:translateY(-4px)}
 #bar div.on:before{content:""!important;position:absolute!important;top:-9px!important;left:50%;width:10px!important;height:6px!important;margin-left:-5px;background:var(--ui-bul) center/10px 10px no-repeat!important;transform:none}
 #bar div.on:after{content:"";position:absolute;inset:-3px;box-shadow:0 0 0 2px #120d0a,0 0 0 3px var(--gold),0 0 12px #e9bf6377;pointer-events:none;animation:slotGlow 2.4s ease-in-out infinite}
-@keyframes slotGlow{50%{box-shadow:0 0 0 2px #120d0a,0 0 0 3px var(--goldL),0 0 18px #f6dd9299}}
+@keyframes slotGlow{50%{opacity:.55}}
 #bar div:active{transform:translateY(1px)}
 #bar img{width:30px!important;height:30px!important;filter:drop-shadow(1px 2px 0 #000a)}
 #bar b{left:5px!important;top:3px!important;font:700 10px var(--serif)!important;color:#c9a35e!important;text-shadow:1px 1px 0 #000}
@@ -481,6 +481,7 @@ h2,h3{font-family:var(--serif)}
 #dlgC button.q{color:#f6dd92!important}#dlgC button.dis{opacity:.45}
 @media (max-width:520px){#dlgP{width:62px!important;height:62px!important;border-width:8px!important}#dlgT{font-size:16px!important}#dlgC button{font-size:15px!important}#dlgN{font-size:12px!important}}
 /* ---------- title screen ---------- */
+.paused .vbub{visibility:hidden}
 .title #hud,.title #touch{opacity:0;pointer-events:none!important}
 #hud,#touch{transition:opacity .8s ease}
 #intro{background:radial-gradient(ellipse 70% 60% at 50% 55%,rgba(40,20,8,.15),rgba(6,4,3,.55) 60%,rgba(4,3,2,.92))!important;cursor:default!important}
@@ -1302,6 +1303,7 @@ function M(geo, mat, parent, p = [0, 0, 0], s = [1, 1, 1], r = [0, 0, 0]) {
   m.castShadow = true; m.receiveShadow = true; m.layers.enable(2); m.layers.enable(6); parent.add(m); return m;
 }
 // merge the static meshes hanging off each joint (same material) into one: far fewer draw calls per character
+function disposeTree(root) { root.traverse(o => { if (o.isMesh && o.geometry && o.geometry.userData.merged) o.geometry.dispose(); }); }
 function mergeStatic(root, keep = new Set()) {
   const groups = []; root.traverse(o => groups.push(o));
   for (const g of groups) {
@@ -1310,7 +1312,7 @@ function mergeStatic(root, keep = new Set()) {
       const k = c.material.uuid + '|' + c.castShadow + '|' + c.receiveShadow + '|' + c.layers.mask + '|' + c.visible; if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(c); }
     for (const list of buckets.values()) { if (list.length < 2) continue;
       const geos = list.map(c => { c.updateMatrix(); const gg = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()); for (const a of Object.keys(gg.attributes)) if (a !== 'position' && a !== 'normal') gg.deleteAttribute(a); return gg.applyMatrix4(c.matrix); });
-      const mg = mergeGeometries(geos); if (!mg) continue;
+      const mg = mergeGeometries(geos); if (!mg) continue; mg.userData.merged = true;
       const m = new THREE.Mesh(mg, list[0].material); m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.layers.mask = list[0].layers.mask; g.add(m);
       for (const c of list) g.remove(c); }
   }
@@ -2662,6 +2664,7 @@ addEventListener('keydown', e => {
   SFX.init();
   if (e.repeat && !['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) { keys[e.code] = true; return; }
   keys[e.code] = true; startGame();
+  if (paused && !photo) { if (e.code === 'Escape') { if (editLayout) endEdit(); else toggleMenu(); } else if (e.code === 'KeyM') toggleSound(); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); return; }
   if (/^Digit[1-7]$/.test(e.code)) selectSlot(+e.code[5] - 1);
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyQ' || e.code === 'KeyF') blockKey = true;
@@ -2677,7 +2680,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyQ' || e.code === 'KeyF') blockKey = false; if (['Space', 'KeyJ'].includes(e.code)) actHeld = false; });
 addEventListener('pointerdown', e => { SFX.init(); if (e.pointerType === 'touch') document.body.classList.remove('pad'); }, true);
-canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { startGame(); if (e.button === 2) { doDodge(); return; } actHeld = true; press(); } });
+canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { startGame(); if (paused) return; if (e.button === 2) { doDodge(); return; } actHeld = true; press(); } });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse') actHeld = false; });
 addEventListener('wheel', e => { zoomI = clamp(zoomI + (e.deltaY > 0 ? 1 : -1), 0, 2); }, { passive: true });
@@ -2905,7 +2908,7 @@ function updateRest(dt) {
   const step = Math.min(R.left - R.done, R.rate * dt * smooth(0, 1.5, R.el) * (1 - smooth(0.9, 1, R.done / R.left) * 0.6) + 1e-5);
   R.done += step; state.t += step; if (state.t >= 1) { state.t -= 1; state.day++; }
   const k = R.done / R.left; state.hp = lerp(R.hp0, 100, k); state.st = lerp(R.st0, 100, k);
-  for (const e of enemies) if (!e.dead && e.pos.distanceTo(P.pos) < 18) { e.dead = true; scene.remove(e.root); }
+  for (const e of enemies) if (!e.dead && e.pos.distanceTo(P.pos) < 18) { e.dead = true; scene.remove(e.root); disposeTree(e.root); }
   if (R.done >= R.left - 1e-4 || (iv.lengthSq() > 0.1 && R.done > 0.02)) {
     const full = R.done >= R.left - 1e-4; P.rest = null; P.sleeping = false; P.exhausted = false; P.idleT = 0;
     const atCamp = Math.hypot(P.pos.x - CAMP.x, P.pos.z - CAMP.z) < 9;
@@ -3166,7 +3169,7 @@ function updateBoss(dt) {
     $('bossName').textContent = 'The Drowned Warden'; $('bossBar').hidden = false; SFX.thunder(true); shake = 0.5; toast('The Warden rises from the nave');
   }
   if (BOSS.e) { const e = BOSS.e; $('bossFill').style.width = $('bossChip').style.width = Math.max(0, e.hp / e.maxhp * 100) + '%';
-    if (e.dead || d > 40) { if (!e.dead) { e.dead = true; scene.remove(e.root); } BOSS.e = null; $('bossBar').hidden = true; } }
+    if (e.dead || d > 40) { if (!e.dead) { e.dead = true; scene.remove(e.root); disposeTree(e.root); } BOSS.e = null; $('bossBar').hidden = true; } }
 }
 function spawnEnemy() {
   const night = U.uDay.value < 0.4; const maxE = night ? 10 : 6; if (enemies.length >= maxE) return;
@@ -3192,7 +3195,7 @@ function spawnEnemy() {
 function hurtEnemy(e, dmg, dirv, fin) {
   e.showHp = 4; if (!e.retreated && e.hp - dmg > 0 && e.hp - dmg <= e.maxhp * 0.34) { e.retreat = 2.2; e.retreated = true; }
   e.hp -= dmg; e.hitT = 0.1; e.stag = fin ? 0.75 : 0.38; e.stagMax = e.stag; e.fin = fin; e.windup = 0; e.strike = 0; e.air = 0;
-  const heavy = e.type === 'brute' || e.boss; if (heavy) { e.stag *= 0.4; if (!fin) e.windup = e.windup; }
+  const heavy = e.type === 'brute' || e.boss; if (heavy) { e.stag *= 0.4; }
   e.kb.copy(dirv).setY(0).normalize().multiplyScalar((fin ? 13 : 7) * (heavy ? 0.25 : 1)); if (fin && !heavy) e.vy = 5.5;
   for (const m of e.mats) m.emissive.setRGB(0.95, 0.92, 0.85);
   floatText(e.pos.clone().setY(e.pos.y + 1.4), fin ? dmg + '!' : String(dmg), fin ? '#ffd25a' : '#fff3c4', fin);
@@ -3205,7 +3208,7 @@ function resetGlow(e) { for (const m of e.mats) m.emissive.setRGB(0, 0, 0); if (
 const TS = { k: 1, t: 0 };
 function slowMo(k, secs) { if (settings.calm) return; TS.k = Math.min(TS.k, k); TS.t = Math.max(TS.t, secs); }
 function killEnemy(e) {
-  e.dead = true; scene.remove(e.root); e.mats.forEach(m => m.dispose());
+  e.dead = true; scene.remove(e.root); disposeTree(e.root); e.mats.forEach(m => m.dispose());
   const y = e.pos.y + e.lift + 0.4;
   burst(e.pos.x, y, e.pos.z, 34, e.type === 'slime' ? [0.45, 0.85, 0.3] : [0.25, 0.32, 0.55], 4, 4, 0.9, 1);
   burst(e.pos.x, y, e.pos.z, 12, [1, 1, 1], 2, 3, 0.4);
@@ -3329,7 +3332,7 @@ function updateEnemies(dt) {
     if (e.type !== 'wraith' && (e.lift > 0 || e.vy > 0)) { e.lift += e.vy * dt; e.vy -= 20 * dt; if (e.lift <= 0) { e.lift = 0; if (e.vy < -4) burst(e.pos.x, e.pos.y + 0.05, e.pos.z, 8, [0.8, 0.72, 0.58], 2, 1.5, 0.5); e.vy = 0; } }
     if (e.pips) { e.showHp -= dt; e.pips.visible = e.showHp > 0 && e.hp < e.maxhp; if (e.pips.visible) { e.pips.rotation.y = -e.face; e.pips.children.forEach((m, i) => m.material = i < e.hp ? PIP_ON : PIP_OFF); } }
     e.root.position.set(e.pos.x, e.pos.y + e.lift, e.pos.z); e.root.rotation.set(-0.55 * stg, e.face, 0);
-    if (dist > 48 && !e.boss) { e.dead = true; scene.remove(e.root); e.mats.forEach(m => m.dispose()); }
+    if (dist > 48 && !e.boss) { e.dead = true; scene.remove(e.root); disposeTree(e.root); e.mats.forEach(m => m.dispose()); }
   }
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].dead) enemies.splice(i, 1);
   spawnT -= dt; if (spawnT <= 0) { spawnT = U.uDay.value < 0.4 ? 1.6 : 3.2; spawnEnemy(); }
@@ -3845,16 +3848,18 @@ function updateVillagers(dt) {
 }
 // ---- rabbits and deer that graze, and bolt when you come charging through
 const FAUNA = [];
-function buildRabbit() { const root = new THREE.Group(), body = piv(root, 0, 0.16, 0), fur = toon('#8a6a4c');
-  M(SPH, fur, body, [0, 0, 0], [0.13, 0.12, 0.19]); M(SPH_L, toon('#f3eee6'), body, [0, 0.04, -0.19], 0.05); const head = piv(body, 0, 0.09, 0.15); M(SPH, fur, head, [0, 0, 0.03], [0.08, 0.08, 0.1]);
+const FAUNA_M = {}; const faunaM = (k, c) => FAUNA_M[k] || (FAUNA_M[k] = toon(c));
+const FAUNA_POOL = { rabbit: [], deer: [], stag: [] };
+function buildRabbit() { const root = new THREE.Group(), body = piv(root, 0, 0.16, 0), fur = faunaM('rfur', '#8a6a4c');
+  M(SPH, fur, body, [0, 0, 0], [0.13, 0.12, 0.19]); M(SPH_L, faunaM('rtail', '#f3eee6'), body, [0, 0.04, -0.19], 0.05); const head = piv(body, 0, 0.09, 0.15); M(SPH, fur, head, [0, 0, 0.03], [0.08, 0.08, 0.1]);
   for (const sd of [-1, 1]) M(BOX, fur, head, [sd * 0.035, 0.12, -0.01], [0.03, 0.15, 0.05], [0.2, 0, sd * 0.15]);
   root.traverse(o => { if (o.isMesh) { o.castShadow = false; } }); mergeStatic(root); scene.add(root); return { root, body, head, legs: [], kind: 'rabbit' }; }
-function buildDeer(stag) { const root = new THREE.Group(), body = piv(root, 0, 0.85, 0), fur = toon('#9a6a42'), pale = toon('#e8d8c0');
+function buildDeer(stag) { const root = new THREE.Group(), body = piv(root, 0, 0.85, 0), fur = faunaM('dfur', '#9a6a42'), pale = faunaM('dpale', '#e8d8c0');
   M(SPH, fur, body, [0, 0, 0], [0.22, 0.24, 0.55]); M(SPH_L, pale, body, [0, -0.04, -0.52], 0.09);
   const neck = piv(body, 0, 0.12, 0.42); M(CAP(0.08, 0.36), fur, neck, [0, 0.2, 0.06], 1, [0.4, 0, 0]); const head = piv(neck, 0, 0.42, 0.18); M(SPH, fur, head, [0, 0, 0.06], [0.09, 0.1, 0.17]); M(SPH_L, mats.black, head, [0, -0.02, 0.22], 0.03);
   for (const sd of [-1, 1]) { M(BOX, fur, head, [sd * 0.08, 0.08, -0.03], [0.1, 0.03, 0.05], [0, 0, sd * 0.4]); if (stag) { M(CYL, pale, head, [sd * 0.06, 0.2, -0.02], [0.018, 0.3, 0.018], [0.2, 0, sd * 0.4]); M(CYL, pale, head, [sd * 0.13, 0.33, 0.04], [0.015, 0.18, 0.015], [0.9, 0, sd * 0.2]); } }
   const legs = []; for (const [x, z] of [[-0.12, 0.38], [0.12, 0.38], [-0.12, -0.38], [0.12, -0.38]]) { const l = piv(body, x, -0.12, z); M(CAP(0.035, 0.62), fur, l, [0, -0.38, 0]); legs.push(l); }
-  mergeStatic(root); scene.add(root); return { root, body, head: neck, legs, kind: 'deer' }; }
+  mergeStatic(root); scene.add(root); return { root, body, head: neck, legs, kind: 'deer', stag: !!stag }; }
 function updateFauna(dt) {
   const me = state.mounted ? HS.pos : P.pos, speed = state.mounted ? HS.speed : Math.hypot(P.vel.x, P.vel.z);
   const scare = speed > 8 ? 13 : speed > 4.5 ? 7.5 : speed > 0.5 ? 3.5 : 2.2;
@@ -3864,10 +3869,11 @@ function updateFauna(dt) {
     if (getH(x, z) > 0.4 && sampleArr(GRS, x, z) > 0.5 && sampleArr(DES, x, z) < 0.2 && Math.hypot(x - CAMP.x, z - CAMP.z) > 12 && roadDist(x, z) > 6) {
       const deerSpot = trees.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < 100), nD = FAUNA.filter(f => f.kind === 'deer').length;
       const herd = deerSpot && nD < 4 ? 1 + Math.floor(Math.random() * 3) : 1;
-      for (let k = 0; k < herd; k++) { const f = deerSpot && nD < 4 ? buildDeer(k === 0 && Math.random() < 0.5) : buildRabbit();
+      for (let k = 0; k < herd; k++) { const isDeer = deerSpot && nD < 4, stag = isDeer && k === 0 && Math.random() < 0.5, pool = FAUNA_POOL[isDeer ? (stag ? 'stag' : 'deer') : 'rabbit'];
+        const f = pool.pop() || (isDeer ? buildDeer(stag) : buildRabbit()); f.root.visible = true;
         Object.assign(f, { pos: new V3(x + (Math.random() - 0.5) * 3, 0, z + (Math.random() - 0.5) * 3), face: Math.random() * TAU, mode: 'graze', t: Math.random() * 3, ph: 0, vx: 0, vz: 0 }); FAUNA.push(f); } } }
   for (let i = FAUNA.length - 1; i >= 0; i--) { const f = FAUNA[i], dx = f.pos.x - me.x, dz = f.pos.z - me.z, d = Math.hypot(dx, dz);
-    if (d > 55) { scene.remove(f.root); FAUNA.splice(i, 1); continue; }
+    if (d > 55) { f.root.visible = false; FAUNA_POOL[f.kind === 'deer' ? (f.stag ? 'stag' : 'deer') : 'rabbit'].push(f); FAUNA.splice(i, 1); continue; }   // keep for reuse instead of rebuilding
     const threat = d < scare || enemies.some(e => !e.dead && e.pos.distanceToSquared(f.pos) < 25) || (P.atk >= 0 && d < 6);
     if (threat && f.mode !== 'flee') { f.mode = 'flee'; f.t = 2.5 + Math.random() * 2; const a = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.8; f.face = a; for (const o of FAUNA) if (o !== f && o.mode !== 'flee' && o.pos.distanceTo(f.pos) < 6) { o.mode = 'flee'; o.t = f.t; o.face = a + (Math.random() - 0.5) * 0.5; } }
     f.t -= dt; let sp = 0;
@@ -4052,7 +4058,7 @@ function update(dt) {
   if (P.sitK > 0.05 && !P.rest && inputVec().lengthSq() > 0.1) P.idleT = 0;   // any input starts the stand-up
   const run = keys.ShiftLeft || keys.ShiftRight || runHeld || padRun;
   if (P.inv > 0) P.inv -= dt; if (P.flinch > 0) P.flinch -= dt; if (P.lunge > 0) P.lunge -= dt;
-  if (P.dead > 0) { P.dead -= dt; if (P.dead <= 0) { P.dead = 0; state.hp = 100; P.pos.set(3, 0, 5); P.vel.set(0, 0, 0); P.kin = mkKin(3, 5, P.face); for (const e of enemies) { e.dead = true; scene.remove(e.root); } $('dead').style.display = 'none'; refreshUI(); } }
+  if (P.dead > 0) { P.dead -= dt; if (P.dead <= 0) { P.dead = 0; state.hp = 100; P.pos.set(3, 0, 5); P.vel.set(0, 0, 0); P.kin = mkKin(3, 5, P.face); for (const e of enemies) { e.dead = true; scene.remove(e.root); disposeTree(e.root); } $('dead').style.display = 'none'; refreshUI(); } }
 
   // --- stamina
   if (P.iframe > 0) P.iframe -= dt;
@@ -4905,7 +4911,7 @@ function boot(data) {
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   updateSky(); camFocus.copy(P.pos); camFocus.y += 0.8; refreshUI(); applySettings(); reveal();
   $('load').textContent = 'Greenhollow · A knight, a horse, and the Old King’s Road.';
-  if (TEST) { $('intro').style.display = 'none'; document.body.classList.remove('title'); window.__g = { openTalk, closeTalk, TALK, talkSkip, QUEST, openInv, closeInv, navMove, navActivate, NAV, onScreen, settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, QUEST, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, openMenu, closeMenu, drawMap, settings, applySettings, interact, tryRest, lights, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, saveGame, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; document.body.classList.remove('title'); window.__g = { renderer, saveGame, killEnemy, renderInv, TRADES, FAUNA_POOL, openTalk, closeTalk, TALK, talkSkip, QUEST, openInv, closeInv, navMove, navActivate, NAV, onScreen, settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, knight, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, scene, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, closeMenu, drawMap, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
