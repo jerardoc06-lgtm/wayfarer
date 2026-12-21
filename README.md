@@ -73,3 +73,5 @@ python3 -m http.server 8000
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
 - Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.
+
+Conversations have pixel portraits that blink, talk and change expression, a voice for each villager, text that pauses, shakes or whispers, a camera that frames you both, and villagers who gesture as they speak.
