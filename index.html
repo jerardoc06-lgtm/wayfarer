@@ -99,7 +99,7 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #craft>button{margin-top:10px;width:100%;background:#3a2e22;color:var(--ink)}
 </style>
 <div id="dlg" class="pn"><div id="dlgTop"><canvas id="dlgP" width="32" height="32"></canvas><div><div id="dlgN"></div><div id="dlgT"></div></div></div><div id="dlgC"></div></div>
-<div id="inv" class="pn"><div class="ih"><h2>Satchel</h2><button id="invX">Close</button></div><div id="invB"></div><div id="invD"></div></div>
+<div id="inv" class="pn"><div class="ih"><h2>Satchel</h2><button id="invCraft">Craft</button><button id="invX">Close</button></div><div id="invB"></div><div id="invD"></div></div>
 <div id="craft" class="pn"><h2>Camp crafting</h2><div id="rcs"></div><button id="craftX">Close</button></div>
 
 <style>
@@ -135,17 +135,19 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #cArrow{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:12px solid var(--gold);display:inline-block}
 #editBar{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);padding:12px;display:none;text-align:center;width:min(360px,90vw)}
 .paused #touch,.paused #compass,.pad #touch{display:none!important}
-#tut{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 62px);transform:translateX(-50%);width:min(400px,calc(100vw - 24px));padding:6px 14px 8px;text-align:center;pointer-events:none;z-index:6;
+#tut{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 62px);transform:translateX(-50%);width:min(360px,calc(100vw - 40px));padding:3px 12px 5px;text-align:center;pointer-events:auto;z-index:6;cursor:pointer;
   background:linear-gradient(#2a1f17ee,#1a120dee);border:10px solid transparent;border-image:var(--ui-f-thin) 8/10px stretch;box-shadow:0 4px 10px #000a;transition:opacity .35s,transform .35s}
 #tut.pop{animation:tutIn .5s var(--ease,ease)}@keyframes tutIn{from{opacity:0;transform:translate(-50%,-10px)}}
 #tut.bye{opacity:0;transform:translate(-50%,-10px)}
 #tutStep{font:600 10px var(--serif,Georgia);letter-spacing:.18em;text-transform:uppercase;color:#c9a35e}
+#tut.min{width:auto;max-width:calc(100vw - 40px);padding:1px 14px 3px}#tut.min #tutHint,#tut.min #tutStep{display:none}#tut.min #tutTitle{font-size:13px}#tut.min #tutTitle:after{content:' ▾';color:#c9a35e;font-size:10px}#tut.min #tutSkip{display:none}
+body:has(#discoveryBox:not([hidden])) #tut{opacity:0;pointer-events:none}
 #tutTitle{font:700 17px var(--serif,Georgia);letter-spacing:.06em;color:#f6dd92;text-shadow:0 2px 0 #000;margin:1px 0 2px}
 #tutHint{font:15px/1.3 var(--book,Georgia);color:#efe1bf}
 #tut.ok #tutTitle:before{content:'✓ ';color:#9fe08a}
 #tut.ok{box-shadow:0 0 0 2px #9fe08a66,0 4px 10px #000a}
 #tutSkip{position:absolute;right:-4px;top:-6px;pointer-events:auto;font:600 10px var(--serif,Georgia);letter-spacing:.08em;color:#bfa982;background:#1a120d;border:1px solid #86601f;padding:2px 6px;cursor:pointer}
-@media (max-width:560px){#tut{top:calc(max(10px,env(safe-area-inset-top)) + 128px)}#tutTitle{font-size:15px}#tutHint{font-size:14px}}
+@media (max-width:560px){#tut{top:calc(max(10px,env(safe-area-inset-top)) + 96px)}#tutTitle{font-size:14px}#tutHint{font-size:13px}#tutStep{font-size:9px}}
 @media (orientation:landscape) and (max-height:500px){#tut{top:calc(max(6px,env(safe-area-inset-top)) + 40px);zoom:.82}}
 body:has(#tut:not([hidden])) #toast{top:auto!important;bottom:calc(120px + var(--safeB))}
 /* phones held sideways: the screen is short, so the interface shrinks and hugs the edges to leave the world visible */
@@ -197,11 +199,24 @@ body.nomagic #mag,body.nomagic #magSw,body.nomagic #spellHud{display:none!import
 .pad #prompt{bottom:calc(74px + var(--safeB))!important}
 body.pad:has(#energy36:not([hidden])) #prompt{bottom:calc(114px + var(--safeB))!important}
 .editing #btns button{outline:2px dashed var(--gold);outline-offset:2px}
+.touch.horsefar #mnt{visibility:hidden}
+.touch #crT{display:none!important}
+#btns,#bar,#spellHud{transition:opacity .6s}
+.calmui #btns{opacity:.45}.calmui #bar{opacity:.75}.calmui #spellHud{opacity:.6}
+.ih #invCraft{margin-left:auto;margin-right:6px}
+/* phones held upright: smaller frames and buttons so more of the world shows */
+@media (orientation:portrait) and (max-width:560px){
+  :root{--hudL:.8}
+  #hud>#bar,#hud>#prompt,#hud>#tut{zoom:1}
+  .touch #btns{zoom:.84}
+  #compass{top:calc(max(10px,env(safe-area-inset-top)) + 44px)!important;font-size:12px!important;padding:2px 8px!important}
+  #bar div{width:42px!important;height:42px!important}#bar img{width:28px!important;height:28px!important}
+}
 @media (max-width:560px){#compass{top:calc(max(10px,env(safe-area-inset-top)) + 54px);left:auto;right:10px;transform:none}}
 </style>
 <div id="menu" class="pn">
   <div class="tabs"><button data-t="main" class="on">Menu</button><button data-t="set">Settings</button><button data-t="map">Map</button><button data-t="help">Controls</button></div>
-  <section id="t_main" class="on"><button id="openStable36">Horse &amp; saddlebags</button><div id="stable36" hidden><div id="stableBody36"></div></div><button id="mResume">Resume</button><button id="mTut">Replay first steps</button><button id="mShore" style="display:none">Return to shore</button><button id="mBag">Satchel</button><button id="mPhoto">Photo mode</button><button id="mSave">Save now</button><button id="mNew">New journey</button></section>
+  <section id="t_main" class="on"><button id="openStable36">Horse &amp; saddlebags</button><div id="stable36" hidden><div id="stableBody36"></div></div><button id="mResume">Resume</button><button id="mCraft">Craft</button><button id="mTut">Replay first steps</button><button id="mShore" style="display:none">Return to shore</button><button id="mBag">Satchel</button><button id="mPhoto">Photo mode</button><button id="mSave">Save now</button><button id="mNew">New journey</button></section>
   <section id="t_set">
     <label>Master volume<input type="range" id="sMaster" min="0" max="100"></label>
     <label>Music<input type="range" id="sMusic" min="0" max="100"></label>
@@ -63667,7 +63682,7 @@ function update(dt) {
   trees.forEach((t, k) => { if (t.shake > 0) { t.shake -= dt; placeTree(t, k); } if (!t.alive) { t.resp -= dt; if (t.resp <= 0 && P.pos.distanceTo(new V3(t.x, t.y, t.z)) > 6) { t.alive = true; t.hp = 4; placeTree(t, k); } } });
   rocks.forEach(r => { if (r.shake > 0) { r.shake -= dt; placeRock(r); } if (!r.alive) { r.resp -= dt; if (r.resp <= 0 && Math.hypot(P.pos.x - r.x, P.pos.z - r.z) > 6) { r.alive = true; r.hp = r.maxhp; placeRock(r); } } });
   updateFalls(dt);
-  livingVale(dt);Thorn.update(dt);updateEnemies(dt); updateArrows(dt); updateMagic(dt); updateTutorial(dt); updateShrine(dt); updateSim(dt); updateBoss(dt);
+  livingVale(dt);Thorn.update(dt);updateEnemies(dt); updateArrows(dt); updateMagic(dt); updateTutorial(dt); updateShrine(dt); updateSim(dt); updateDeclutter(dt); updateBoss(dt);
   // Defer contacts until both skeletons have their final pose.
   if(!underground){
    if(boot22>=0&&!P.swim&&!P.mountAnim&&!state.mounted&&!P.dead&&P.roll<=0){
@@ -64206,8 +64221,20 @@ function invDetail() {
 function openInv() { if (!started || photo || editLayout) return; if (paused) closeMenu(); if ($('craft').style.display === 'block') toggleCraft(); document.dispatchEvent(new Event('wayfarer-release')); invOpen = true; paused = true; document.body.classList.add('paused'); $('inv').style.display = 'block'; renderInv(); SFX.click(); navShow(null); NAV.dir = 'u'; NAV.t = 0.5; }
 function closeInv() { invOpen = false; paused = false; document.body.classList.remove('paused'); $('inv').style.display = 'none'; last = performance.now(); navShow(null); }
 $('invX').onclick = closeInv; $('bagB').onclick = () => invOpen ? closeInv() : openInv(); $('mBag').onclick = () => { closeMenu(); openInv(); };
+$('mCraft').onclick = () => { closeMenu(); toggleCraft(); };
+$('invCraft').onclick = () => { closeInv(); toggleCraft(); };
 $('mTut').onclick = () => { closeMenu(); state.bramble = 0; setBramble(true); tutStart(0); };
 $('tutSkip').onclick = e => { e.stopPropagation(); tutEnd(true); };
+$('tut').addEventListener('pointerdown', e => { if (e.target.id === 'tutSkip') return; e.stopPropagation(); e.preventDefault(); TUT.open = !$('tut').classList.contains('min') ? false : true; if (!TUT.open) TUT.t = 99; $('tut').classList.toggle('min', !TUT.open); });
+// calmer touch screen: buttons fade back when you aren't using them, and Ride only shows when the horse is close
+const DCL = { idle: 0, calm: false, ride: null };
+document.addEventListener('pointerdown', () => { DCL.idle = 0; if (DCL.calm) { DCL.calm = false; document.body.classList.remove('calmui'); } }, true);
+function updateDeclutter(dt) {
+  if (!document.body.classList.contains('touch')) { if (DCL.calm) { DCL.calm = false; document.body.classList.remove('calmui'); } return; }
+  DCL.idle += dt; const foe = enemies.some(e => !e.dead && e.pos.distanceTo(P.pos) < 14);
+  const calm = DCL.idle > 3.5 && !foe && !TALK.v && !P.swim; if (calm !== DCL.calm) { DCL.calm = calm; document.body.classList.toggle('calmui', calm); }
+  const near = state.mounted || !!P.mountAnim || HS.pos.distanceTo(P.pos) < 8; if (near !== DCL.ride) { DCL.ride = near; document.body.classList.toggle('horsefar', !near); }
+}
 $('stat').addEventListener('pointerdown', e => { if (started && !paused) { e.stopPropagation(); openInv(); } });
 addEventListener('keydown', e => { if (!started) return; if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); invOpen ? closeInv() : openInv(); } else if (invOpen && e.code === 'Escape') { e.stopImmediatePropagation(); closeInv(); } }, true);
 
@@ -64434,11 +64461,11 @@ let tutKey = '';
 function tutRender(force) { const el = $('tut'); if (state.tut == null || state.tutDone) { el.hidden = true; return; } const S = TSTEPS[state.tut], k = state.tut + devK() + (TUT.doneT > 0);
   if (!force && k === tutKey) return; tutKey = k; el.hidden = false;
   $('tutStep').textContent = S.last ? 'First Light · complete' : `First Light · ${state.tut + 1} of ${TSTEPS.length - 1}`; $('tutTitle').textContent = S.title; $('tutHint').textContent = S.hint[devK()];
-  el.classList.toggle('ok', TUT.doneT > 0); if (force) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
+  el.classList.toggle('ok', TUT.doneT > 0); if (force) { TUT.open = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
 function updateTutorial(dt) {
   if (state.tut == null || state.tutDone || !started) return; const S = TSTEPS[state.tut]; if (!S) { tutEnd(); return; }
   if (paused && !TALK.v) { tutRender(); return; }
-  TUT.t += dt;
+  TUT.t += dt; $('tut').classList.toggle('min', TUT.t > 8 && !TUT.open && TUT.doneT <= 0);
   if (TUT.doneT > 0) { TUT.doneT -= dt; if (TUT.doneT <= 0) { if (S.last) { tutEnd(); return; } tutStart(state.tut + 1); } tutRender(); return; }
   if ((S.skipIf && S.skipIf()) || S.check(TUT.data)) { TUT.doneT = S.last ? 0.01 : 1.1; if (!S.last) { SFX.ding(); rumble(60, 0.2, 0.3); } }
   tutRender();
