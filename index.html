@@ -223,6 +223,7 @@ body.pad:has(#energy36:not([hidden])) #prompt{bottom:calc(114px + var(--safeB))!
     <div style="font:13px Georgia;color:var(--gold)">Atmospheric Adventures · Rosentwig<br><span id="scoreTitle"></span></div>
     <label>Effects<input type="range" id="sSfx" min="0" max="100"></label>
     <h3>Footprint detail</h3><div class="seg" id="sTracks"><button data-v="auto">Auto</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button><button data-v="off">Off</button></div>
+    <h3>Pixel size</h3><div class="seg" id="sPix"><button data-p="chunky">Chunky</button><button data-p="balanced">Balanced</button><button data-p="fine">Fine</button></div>
     <h3>Graphics quality</h3><div class="seg" id="sQ"><button data-q="low">Low</button><button data-q="medium">Medium</button><button data-q="high">High</button></div>
     <label class="ck"><input type="checkbox" id="sCalm"> Reduce screen shake and flashes</label><label class="ck"><input type="checkbox" id="sAim"> Aim assist</label><label>Interface size<input type="range" id="sHud" min="75" max="140" step="5"></label>
     <div id="touchSet" style="display:grid;gap:10px"><h3>Touch controls</h3><label>Control opacity<input type="range" id="sOpacity" min="40" max="100" step="5"></label><label>Button size<input type="range" id="sBtn" min="70" max="140"></label><label class="ck"><input type="checkbox" id="sLeft"> Left-handed (stick right, buttons left)</label><label class="ck"><input type="checkbox" id="sHap"> Vibration</label><div class="seg"><button id="sEdit">Move buttons</button><button id="sReset">Reset layout</button></div></div>
@@ -56554,7 +56555,7 @@ for (const [x, z, h, b] of ruins) { const m = M(pillarGeo(h, b), mats.stone, sce
   const pal = ['#f4f1e6', '#f2d04a', '#b98ae0', '#e8743a', '#e9a0c4', '#7fb0f0'];
   const stemG = prep(new THREE.CylinderGeometry(0.014, 0.018, 0.95, 3)).translate(0, 0.47, 0), bloomG = mergeGeometries([prep(new THREE.IcosahedronGeometry(0.1, 0)).scale(1, 0.5, 1).translate(0, 0.97, 0), prep(new THREE.SphereGeometry(0.04, 4, 3)).translate(0, 1.01, 0)]);
   if (TEST) window.__flPts = flPts;
-  const fs = flPts.map(() => 0.85 + rnd() * 0.45), fc = flPts.map(() => C(pal[Math.floor(rnd() * pal.length)]));
+  const fs = flPts.map(() => 0.85 + rnd() * 0.45), fc = flPts.map(() => C(pal[Math.floor(rnd() * pal.length)]).lerp(C('#6f8f3a'), 0.28).multiplyScalar(0.92));
   { let i = 0; place(stemG, toon('#4f7a2e', { wind: true, soft: true }), flPts, () => fs[i++], null, false); }
   { let i = 0, j = 0; place(bloomG, toon('#ffffff', { wind: true, soft: true }), flPts, () => fs[i++], () => fc[j++], false); }
 
@@ -58121,7 +58122,7 @@ const PITCH = 0.93;
 const camDir = new V3(0, -Math.sin(PITCH), -Math.cos(PITCH)), camUp = new V3(0, Math.cos(PITCH), -Math.sin(PITCH)), camRight = new V3(1, 0, 0);
 const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 170), rcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 170);
 const ZOOMS = [0.029, 0.045, 0.055]; let zoomI = 1, zoomK = 1;
-let tw = 0, th = 0, ps = 2, rtC, rtN, rtR;
+let tw = 0, th = 0, ps = 2, rtC, rtN, rtR, PIXK = '';
 const off = new THREE.Vector2();
 const normMat = new THREE.MeshNormalMaterial();
 const PAL_HEX = ['#0e0b14', '#1c1726', '#2a2338', '#3b3150', '#1f3a2e', '#2b4f31', '#3c6b35', '#55873a', '#73a043', '#97ba4f', '#c1d36a', '#0f3550', '#155a78', '#1f7f96', '#2fa3ae', '#4fc3bd', '#82dcc8', '#c4f0dc',
@@ -58130,10 +58131,11 @@ const PAL_HEX = ['#0e0b14', '#1c1726', '#2a2338', '#3b3150', '#1f3a2e', '#2b4f31
   '#b8703f', '#d38f57', '#e4ae72', '#cf8a50', '#bf7a45', '#26929f', '#3cb4b6', '#5fd0c3', '#a3e8d2', '#e8fbf4', '#62923d', '#86ad48', '#4a7a37', '#a7c45a', '#8c8277', '#6b6158', '#d9cbb0', '#fffbe8', '#1a2e24', '#24402c', '#2f5233', '#3a5f38'];
 const PAL = PAL_HEX.map(h => { const c = new THREE.Color(h); return new V3(c.r, c.g, c.b); });
 const post = new THREE.ShaderMaterial({
-  uniforms: { sky36:{value:new THREE.Vector4()},tMarks:{value:null},showMarks:{value:0},tC: { value: null }, tCD: { value: null }, tN: { value: null }, tND: { value: null }, tM: { value: null }, tMD: { value: null }, uRes: { value: new THREE.Vector2() }, uOff: { value: off }, uNear: { value: 1 }, uFar: { value: 170 }, uThr: { value: 0.3 }, uAO: { value: 1 }, uDay: U.uDay, uHurt: { value: 0 }, uPal: { value: PAL }, uPalK: { value: 1 }, uCamTex: { value: new THREE.Vector2() }, uCamFull: { value: new THREE.Vector2() }, uTime: U.uTime, uFog: { value: 0 }, uSand: { value: 0 }, uRainP: { value: 0 }, uFlash: { value: 0 } },
+  uniforms: { sky36:{value:new THREE.Vector4()},tMarks:{value:null},showMarks:{value:0},tC: { value: null }, tCD: { value: null }, tN: { value: null }, tND: { value: null }, tM: { value: null }, tMD: { value: null }, uRes: { value: new THREE.Vector2() }, uOff: { value: off }, uNear: { value: 1 }, uFar: { value: 170 }, uThr: { value: 0.3 }, uAO: { value: 1 }, uDay: U.uDay, uHurt: { value: 0 }, uPal: { value: PAL }, uPalK: { value: 1 }, uCamTex: { value: new THREE.Vector2() }, uCamFull: { value: new THREE.Vector2() }, uTime: U.uTime, uFog: { value: 0 }, uSand: { value: 0 }, uRainP: { value: 0 }, uFlash: { value: 0 }, uUpV: { value: new V3(0, 1, 0) }, uCalmG: { value: 0.85 }, uPop: { value: new V3(1.07, 0.16, 0.62) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }',
   fragmentShader: /* glsl */`
-  uniform vec4 sky36; uniform float showMarks;uniform sampler2D tMarks,tC, tCD, tN, tND, tM, tMD; uniform vec2 uRes, uOff, uCamTex, uCamFull; uniform float uNear, uFar, uThr, uAO, uDay, uHurt, uPalK, uTime, uFog, uSand, uRainP, uFlash;
+  uniform vec4 sky36; uniform float showMarks;uniform sampler2D tMarks,tC, tCD, tN, tND, tM, tMD; uniform vec2 uRes, uOff, uCamTex, uCamFull; uniform float uNear, uFar, uThr, uAO, uDay, uHurt, uPalK, uTime, uFog, uSand, uRainP, uFlash; uniform vec3 uUpV, uPop; uniform float uCalmG;
+  float isChar(vec4 m){ return max(max(step(.5,m.r),step(.5,m.g)), max(step(.5,m.b), 1.0-step(.5,m.a))); }
   float ph12(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
   float pvn(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f); return mix(mix(ph12(i),ph12(i+vec2(1,0)),u.x), mix(ph12(i+vec2(0,1)),ph12(i+vec2(1,1)),u.x), u.y); } uniform vec3 uPal[${PAL_HEX.length}]; varying vec2 vUv;
   float B2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y*0.75))); }
@@ -58149,6 +58151,11 @@ const post = new THREE.ShaderMaterial({
     float d = LD(tND, uv), dc = LD(tCD, uv);
     float elig = 1.0 - smoothstep(0.015, 0.055, abs(d-dc));
     vec3 n = texture2D(tN, uv).xyz*2.0-1.0;
+    vec4 mk0 = texture2D(tM, uv); float md0 = LD(tMD, uv);
+    float meVis = isChar(mk0) * step(md0 - 0.3, d);
+    { float gk = smoothstep(0.7, 0.92, dot(n, uUpV)) * (1.0 - meVis) * uCalmG * elig;
+      if (gk > 0.01) { vec3 a = (texture2D(tC,uv+vec2(tx.x,0.)).rgb + texture2D(tC,uv-vec2(tx.x,0.)).rgb + texture2D(tC,uv+vec2(0.,tx.y)).rgb + texture2D(tC,uv-vec2(0.,tx.y)).rgb)*0.25;
+        col = mix(col, mix(col, a, 0.7), gk); float lg = dot(col, vec3(0.299,0.587,0.114)); col = mix(col, mix(vec3(lg), col, 0.84), gk); col *= 1.0 - 0.04*gk; } }
     float dd = 0.0, ne = 0.0;
     for (int i=0;i<4;i++){
       vec2 o = i==0?vec2(0,1):(i==1?vec2(0,-1):(i==2?vec2(1,0):vec2(-1,0)));
@@ -58195,6 +58202,15 @@ const post = new THREE.ShaderMaterial({
         if (mk.r > 0.5) { float rim = 0.0; for (int i=0;i<4;i++){ vec2 o = i==0?vec2(0,1):(i==1?vec2(0,-1):(i==2?vec2(1,0):vec2(-1,0))); vec4 mn = texture2D(tM, uv + o*tx); rim = max(rim, step(mn.r + mn.b, 0.5)); }
           col = mix(col, vec3(0.62,0.72,0.95), rim*0.55*dark); }
       } }
+    { if (meVis > 0.5) { float lp = dot(col, vec3(0.299,0.587,0.114)); col = col*uPop.x + (col - vec3(lp))*uPop.y; }
+      else { float o = 0.0, gi = 0.0;
+        for (int i=0;i<4;i++){ vec2 o2 = i==0?vec2(0,1):(i==1?vec2(0,-1):(i==2?vec2(1,0):vec2(-1,0))); vec2 u2 = uv + o2*tx;
+          vec4 m2 = texture2D(tM, u2); float md2 = LD(tMD, u2), d2 = LD(tND, u2);
+          float vis = isChar(m2) * step(md2 - 0.3, d2) * step(md2 + 0.25, d);
+          float it = (1.0 - step(.5, m2.a)) * step(.15, m2.r) * (1.0 - step(.5, m2.r));
+          o = max(o, vis * (1.0 - it)); gi = max(gi, vis * it); }
+        col = mix(col, col*vec3(0.16,0.14,0.18), o*uPop.z);
+        col = mix(col, vec3(1.0,0.86,0.5), gi*(0.5 + 0.25*sin(uTime*3.0))); } }
     // Keep the world-locked pattern subtle on silhouettes and in low light.
     float grain = mix(0.012, 0.032, smoothstep(0.04, 0.38, l));
     grain *= 1.0 - 0.65 * max(de, ne);
@@ -58222,12 +58238,14 @@ const post = new THREE.ShaderMaterial({
   depthTest: false, depthWrite: false,
 });
 const postScene = new THREE.Scene(); const postCam = new THREE.Camera(); postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
+const maskA = new THREE.ShaderMaterial({ vertexShader: 'void main(){ gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); }', blending: THREE.NoBlending });
+const maskI = new THREE.ShaderMaterial({ vertexShader: 'void main(){ gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: 'void main(){ gl_FragColor = vec4(0.3,0.0,0.0,0.0); }', blending: THREE.NoBlending });
 let rtM = null; const maskZ = new THREE.MeshBasicMaterial({ color: 0x0000ff }), maskK = new THREE.MeshBasicMaterial({ color: 0xff0000 }), maskE = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
 function mkRT(w, h, depth) { const rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true }); if (depth) { rt.depthTexture = new THREE.DepthTexture(w, h); rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter; } return rt; }
 const QS = {refl:true,rain:700,reflClear:false,reflValid:false};
 function resize() {
   const W = innerWidth, Hh = innerHeight;
-  ps = Math.max(2, Math.round(Math.min(W, Hh) / 140)); zoomK = ps / (Math.min(W, Hh) / 200);
+  PIXK = (window.settings && window.settings.pix) || 'balanced'; ps = Math.max(2, Math.round(Math.min(W, Hh) / ({ chunky: 140, balanced: 172, fine: 230 }[PIXK] || 172))); zoomK = ps / (Math.min(W, Hh) / 200);
   tw = Math.ceil(W / ps); th = Math.ceil(Hh / ps);
   renderer.setSize(tw * ps, th * ps, true);
   canvas.style.left = ((W - tw * ps) >> 1) + 'px'; canvas.style.top = ((Hh - th * ps) >> 1) + 'px';
@@ -58322,7 +58340,8 @@ function render() {
   water.visible = grass.visible = parts.mesh.visible = prints.mesh.visible = true; rain.mesh.visible = rainOn;
   // silhouette masks: knight (red) then enemies (green), each with its own depth, compared against the scene in post
   { const lm = cam.layers.mask; renderer.setRenderTarget(rtM); renderer.setClearColor('#000000', 1); renderer.clear();
-    renderer.autoClear = false; scene.overrideMaterial = maskZ; cam.layers.set(5); renderer.render(scene, cam);   // horse depth only: a rider's far leg behind the horse isn't 'hidden'
+    renderer.autoClear = false; scene.overrideMaterial = maskA; cam.layers.set(7); renderer.render(scene, cam); scene.overrideMaterial = maskI; cam.layers.set(8); renderer.render(scene, cam);
+    scene.overrideMaterial = maskZ; cam.layers.set(5); renderer.render(scene, cam);   // horse depth only: a rider's far leg behind the horse isn't 'hidden'
     scene.overrideMaterial = maskE; cam.layers.set(4); renderer.render(scene, cam);
     scene.overrideMaterial = maskK; cam.layers.set(3); renderer.render(scene, cam);
     scene.overrideMaterial = null; renderer.autoClear = true; cam.layers.mask = lm; }
@@ -63713,7 +63732,7 @@ function update(dt) {
   trees.forEach((t, k) => { if (t.shake > 0) { t.shake -= dt; placeTree(t, k); } if (!t.alive) { t.resp -= dt; if (t.resp <= 0 && P.pos.distanceTo(new V3(t.x, t.y, t.z)) > 6) { t.alive = true; t.hp = 4; placeTree(t, k); } } });
   rocks.forEach(r => { if (r.shake > 0) { r.shake -= dt; placeRock(r); } if (!r.alive) { r.resp -= dt; if (r.resp <= 0 && Math.hypot(P.pos.x - r.x, P.pos.z - r.z) > 6) { r.alive = true; r.hp = r.maxhp; placeRock(r); } } });
   updateFalls(dt);
-  livingVale(dt);Thorn.update(dt);updateEnemies(dt); updateArrows(dt); updateMagic(dt); updateTutorial(dt); updateShrine(dt); updateSim(dt); updateDeclutter(dt); updatePlants(dt); updateBoss(dt);
+  livingVale(dt);Thorn.update(dt);updateEnemies(dt); updateArrows(dt); updateMagic(dt); updateTutorial(dt); updateShrine(dt); updateSim(dt); updateDeclutter(dt); updatePlants(dt); updateClarity(dt); updateBoss(dt);
   // Defer contacts until both skeletons have their final pose.
   if(!underground){
    if(boot22>=0&&!P.swim&&!P.mountAnim&&!state.mounted&&!P.dead&&P.roll<=0){
@@ -63898,7 +63917,7 @@ function update(dt) {
 
 // ================= SETTINGS / MENU / MAP / PHOTO =================
 const SET_KEY = 'wayfarer_settings_v1';
-const settings = Object.assign({ master: 80, music: 45, sfx: 90, quality: isTouch ? 'medium' : 'high', calm: false, btn: 100, layout: {}, haptic: true, aim: true, lefty: false, opacity: 90, hud: 100 }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
+const settings = Object.assign({ master: 80, music: 45, sfx: 90, quality: isTouch ? 'medium' : 'high', pix: 'balanced', calm: false, btn: 100, layout: {}, haptic: true, aim: true, lefty: false, opacity: 90, hud: 100 }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
 window.settings = settings;
 function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} }
 const QUAL = { low: { grass: 10500, shadow: 1024, refl: false, ao: 0, rain: 350 }, medium: { grass: 17700, shadow: 1024, refl: false, ao: 1, rain: 500 }, high: { grass: GRASS_N, shadow: 2048, refl: true, ao: 1, rain: RAINN } };
@@ -63917,11 +63936,14 @@ function applySettings() {
   $('sMaster').value = settings.master; $('sMusic').value = settings.music; $('sSfx').value = settings.sfx; $('sCalm').checked = settings.calm; $('sBtn').value = settings.btn;
   $('sTracks').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===(settings.tracks||'auto')));
   $('sQ').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.quality));
+  $('sPix').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.p === (settings.pix || 'balanced')));
+  if ((settings.pix || 'balanced') !== PIXK) resize();
 }
 for (const [id, k] of [['sMaster', 'master'], ['sMusic', 'music'], ['sSfx', 'sfx'], ['sBtn', 'btn'], ['sHud', 'hud'], ['sOpacity','opacity']]) $(id).addEventListener('input', () => { settings[k] = +$(id).value; applySettings(); saveSettings(); });
 $('sCalm').addEventListener('change', () => { settings.calm = $('sCalm').checked; saveSettings(); });
 for (const [id, k] of [['sHap', 'haptic'], ['sAim', 'aim'], ['sLeft', 'lefty']]) $(id).addEventListener('change', () => { settings[k] = $(id).checked; applySettings(); saveSettings(); if (k === 'haptic' && settings.haptic) buzz(40); });
 $('sQ').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { settings.quality = b.dataset.q; settings.autoQ = false; applySettings(); saveSettings(); }));
+$('sPix').querySelectorAll('button').forEach(b => b.onclick = () => { settings.pix = b.dataset.p; applySettings(); saveSettings(); });
 $('sTracks').querySelectorAll('button').forEach(b=>b.onclick=()=>{settings.tracks=b.dataset.v;applySettings();saveSettings()});
 if (!isTouch) $('touchSet').style.display = 'none';
 let paused = false, photo = false, editLayout = false, mapT = 0;
@@ -64260,6 +64282,16 @@ $('tut').addEventListener('pointerdown', e => { if (e.target.id === 'tutSkip') r
 // calmer touch screen: buttons fade back when you aren't using them, and Ride only shows when the horse is close
 const DCL = { idle: 0, calm: false, ride: null };
 document.addEventListener('pointerdown', () => { DCL.idle = 0; if (DCL.calm) { DCL.calm = false; document.body.classList.remove('calmui'); } }, true);
+const CLR = { t: 0 };
+function markL(root, L, on = true) { if (!root) return; const k = 'mk' + L; if (!!root.userData[k] === on) return; root.userData[k] = on; root.traverse(o => on ? o.layers.enable(L) : o.layers.disable(L)); }
+function updateClarity(dt) {
+  post.uniforms.uUpV.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse);
+  if ((CLR.t -= dt) > 0) return; CLR.t = 0.5;
+  for (const v of VILLAGERS) markL(v.root, 7); for (const f of FAUNA) markL(f.root, 7);
+  for (const c of CHESTS) markL(c.g, 8, !c.open && !c.hidden && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 9);
+  markL(SHRINE.g, 8, Math.hypot(SHRINE.x - P.pos.x, SHRINE.z - P.pos.z) < 9 && !(state.runes != null && knows(0) && state.tutDone));
+  markL(BRAMBLE.stone, 8, BRAMBLE.done && Math.hypot(BRAMBLE.x - P.pos.x, BRAMBLE.z - P.pos.z) < 9 && !(state.runes == null || (state.runes & 14) === 14));
+}
 function updateDeclutter(dt) {
   if (!document.body.classList.contains('touch')) { if (DCL.calm) { DCL.calm = false; document.body.classList.remove('calmui'); } return; }
   DCL.idle += dt; const foe = enemies.some(e => !e.dead && e.pos.distanceTo(P.pos) < 14);
@@ -64424,7 +64456,7 @@ const BRAMBLE = { x: 13.3, z: -12, r: 2.3, g: null, burn: -1, done: false, vineM
   g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 7), toon('#2a1c14')), 0, 0.77, 0.6));
   const fl = new THREE.Group(); fl.add(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.55, 6), mats.flameB)); const fc = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 6), mats.flameC); fc.position.y = -0.08; fl.add(fc);
   fl.position.set(0, 1.05, 0.6); fl.visible = false; g.add(fl); SHRINE.flame = fl;
-  g.position.set(SHRINE.x, y0, SHRINE.z); g.rotation.y = -Math.PI / 2; scene.add(g);
+  g.position.set(SHRINE.x, y0, SHRINE.z); g.rotation.y = -Math.PI / 2; scene.add(g); SHRINE.g = g;
   // --- the bramble knot: a ring of thorned, curling vines around a little rune stone
   let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const vine = [], leaf = []; BRAMBLE.y0 = getH(BRAMBLE.x, BRAMBLE.z);

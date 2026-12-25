@@ -110,6 +110,9 @@ The water near you runs a real wave simulation. Swimming, wading, the horse, spl
 ### Living plants
 Canopies have ragged leaf clusters and clumpy light and shade. Trees bend from the base like real trunks, with the crown lagging behind in the wind. Each tree is a spring: axe blows, the horse and shock rings from fireballs and Gale make it sway and shed leaves. Bushes, ferns, flowers and desert shrubs sway and part around you and the horse, and bushes rustle when you push through.
 
+### Clarity
+Characters stand out from the world: the knight, horse, enemies, villagers and wildlife get a clean 1-pixel outline and a slight colour lift, chests and shrines you can use glow with a warm pulsing edge, and the ground's speckle is softened. Settings → Pixel size: Chunky, Balanced (default, sharper on phones) or Fine.
+
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
 - Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.
