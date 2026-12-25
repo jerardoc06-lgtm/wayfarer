@@ -134,6 +134,24 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #cArrow{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:12px solid var(--gold);display:inline-block}
 #editBar{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);padding:12px;display:none;text-align:center;width:min(360px,90vw)}
 .paused #touch,.paused #compass,.pad #touch{display:none!important}
+/* phones held sideways: the screen is short, so the interface shrinks and hugs the edges to leave the world visible */
+@media (orientation:landscape) and (max-height:500px){
+  :root{--hudL:.74}
+  #stat,#clock{margin-top:-4px}
+  #stat{padding-left:max(2px,calc(env(safe-area-inset-left) - 14px))!important}
+  .touch #btns{zoom:.88;right:max(8px,env(safe-area-inset-right))!important;bottom:calc(36px + var(--safeB))!important}
+  #hud>#bar,#hud>#spellHud,#hud>#prompt{zoom:1}
+  .touch #bar div,#bar div{width:36px!important;height:36px!important}
+  #bar img{width:24px!important;height:24px!important}
+  #bar i{font-size:11px!important}#bar b{font-size:8px!important}
+  #bar{bottom:calc(4px + var(--safeB))!important;gap:2px!important}
+  #energy36{bottom:calc(54px + var(--safeB));font-size:11px;padding:2px 8px}
+  #prompt{bottom:calc(54px + var(--safeB))!important;font-size:12px!important}
+  body:has(#energy36:not([hidden])) #prompt{bottom:calc(82px + var(--safeB))!important}
+  #toast{zoom:.85}
+  #spellHud{bottom:calc(4px + var(--safeB))!important;zoom:.8}
+}
+@media (orientation:landscape) and (max-height:360px){ :root{--hudL:.68} .touch #btns{zoom:.84} }
 #spellHud{position:absolute;left:50%;bottom:calc(8px + var(--safeB));margin-left:calc(-50% + 12px);transform:translateX(0);display:flex;align-items:center;gap:8px;pointer-events:none;z-index:4}
 #spellHud{left:max(12px,env(safe-area-inset-left));margin:0}
 #spellHud img,#mag img{width:30px;height:30px;image-rendering:pixelated;position:relative;z-index:1;filter:drop-shadow(1px 1px 0 #000)}
@@ -271,7 +289,7 @@ body.pad:has(#energy36:not([hidden])) #prompt{bottom:calc(114px + var(--safeB))!
 @media (max-width:520px){#dlgT{font-size:15px}#dlgC button{font-size:13px}}
 .vbub{position:absolute;transform:translate(-50%,-100%);background:#101923e6;border:1px solid #b39763;padding:3px 8px;font:13px/1.3 "Pixelify Sans",monospace;color:#f9e8c5;pointer-events:none;white-space:normal;text-align:center;width:max-content;max-width:min(230px,62vw);box-sizing:border-box;display:none}
 #inv .it.gpf{opacity:1}#invD{position:sticky;bottom:-14px;margin-bottom:-14px;background:#0e141b}#inv button:not(.it){font:600 14px "Pixelify Sans",monospace;color:#f9e8c5;background:linear-gradient(#24313cec,#111923f5);border:2px solid #101219;box-shadow:inset 0 0 0 1px #b39763;min-height:40px;padding:4px 14px}
-#hud>:not(.ft):not(.fly){zoom:var(--hudS,1)}
+#hud>:not(.ft):not(.fly){zoom:calc(var(--hudS,1) * var(--hudL,1))}
 .lefty #joy{left:auto;right:0}.lefty #btns{right:auto;left:14px;direction:rtl}
 @media(max-width:760px){.touch #bar div{width:40px;height:42px}.touch #bar img{width:28px;height:28px}}
 @media(max-height:350px){#btns{grid-template-rows:44px 60px 44px;gap:3px;bottom:calc(62px + var(--safeB))}#btns button{width:44px;height:44px;font-size:12px}#btns #act{width:60px;height:60px}}
