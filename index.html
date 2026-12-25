@@ -55913,6 +55913,7 @@ const terrainMat = toon('#ffffff', {
 const terrain = new THREE.Mesh(tGeo, terrainMat); terrain.receiveShadow = true; terrain.castShadow = true; scene.add(terrain); SPECIAL.push([terrain, flatNormMat]);
 
 // ---------- water ----------
+const SIMN = 128, SIMS = 32, simTexU = { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, simPU = { value: new THREE.Vector3(-9999, -9999, SIMS) };
 const RIPN = 14; const ripples = Array.from({ length: RIPN }, () => new THREE.Vector4(0, 0, -99, 1)); let ripI = 0;
 const WAKE = [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)], WAKER = { value: new THREE.Vector2(0.42, 0.85) }, ROCKN = 12, ROCKW = Array.from({ length: ROCKN }, () => new V3(9999, 9999, 0)), CHOP = { value: 0 }, GLOW = { value: 0 };
 const reflMat4 = { value: new THREE.Matrix4() }, reflTex = { value: null }, refrTexU = { value: null }, rtSizeU = { value: new THREE.Vector2(1, 1) };
@@ -55997,6 +55998,7 @@ for(int j=0;j<14;j++){
  float d=length(p-r.xy)-age*1.95;
  transformed.y+=.043*r.w*sin(d*9.)*exp(-d*d*3.)*(1.-age/1.6);
  }}
+{vec2 su=(p-uSimP.xy)/uSimP.z;if(su.x>0.&&su.x<1.&&su.y>0.&&su.y<1.){float ef=smoothstep(0.,.1,min(min(su.x,su.y),min(1.-su.x,1.-su.y)));transformed.y+=texture2D(uSim,su).r*.16*ef;}}
 `;
 // Stream the visible terrain index window. Height, map colors and exploration remain global.
 const localIndex=new THREE.BufferAttribute(new Uint32Array(80*80*6),1).setUsage(THREE.DynamicDrawUsage);
@@ -56020,13 +56022,13 @@ function stream19(){
 
 const waterTier={value:2}, dawnMist={value:0};
 const waterMat = toon('#ffffff', {
-  kind: 'water', extraUniforms: { uTier:waterTier,uDawn:dawnMist, uRip: { value: ripples }, uReflM: reflMat4, uRefl: reflTex, uRefr: refrTexU, uRT: rtSizeU, uWake: { value: WAKE }, uWakeR: WAKER, uRockW: { value: ROCKW }, uChop: CHOP, uGlow: GLOW },
-  vBegin:oceanVertex,vHead: 'uniform vec4 uWake[2];uniform vec4 uRip[14];uniform float uChop;uniform mat4 uReflM; varying vec4 vRuv;\n',
+  kind: 'water', extraUniforms: { uTier:waterTier,uDawn:dawnMist, uRip: { value: ripples }, uReflM: reflMat4, uRefl: reflTex, uRefr: refrTexU, uRT: rtSizeU, uWake: { value: WAKE }, uWakeR: WAKER, uRockW: { value: ROCKW }, uChop: CHOP, uGlow: GLOW, uSim: simTexU, uSimP: simPU },
+  vBegin:oceanVertex,vHead: 'uniform sampler2D uSim;uniform vec3 uSimP;uniform vec4 uWake[2];uniform vec4 uRip[14];uniform float uChop;uniform mat4 uReflM; varying vec4 vRuv;\n',
   fHead: `uniform float uTier,uDawn;
  float frostWater27(vec2 p){return smoothstep(248.,291.,-p.y)*smoothstep(-234.,-158.,p.x)*(1.-smoothstep(65.,106.,p.x));}
  float blossomWater27(vec2 p){return smoothstep(106.,153.,p.x)*(1.-smoothstep(405.,466.,p.x))*smoothstep(52.,101.,-p.y)*(1.-smoothstep(375.,436.,-p.y));}
  float region27(vec2 center,float radius){return 1.-smoothstep(radius*.72,radius,length(vWPos.xz-center));}
- uniform vec4 uRip[${RIPN}]; uniform sampler2D uRefl; uniform sampler2D uRefr; uniform vec2 uRT; varying vec4 vRuv; uniform vec4 uWake[2]; uniform vec2 uWakeR; uniform vec3 uRockW[${ROCKN}]; uniform float uChop; uniform float uGlow;\n`,
+ uniform vec4 uRip[${RIPN}]; uniform sampler2D uRefl; uniform sampler2D uRefr; uniform vec2 uRT; varying vec4 vRuv; uniform vec4 uWake[2]; uniform vec2 uWakeR; uniform vec3 uRockW[${ROCKN}]; uniform float uChop; uniform float uGlow; uniform sampler2D uSim; uniform vec3 uSimP;\n`,
   fColor: `{ vec4 hm = hmap(vWPos.xz); float dep = max(0.0, vWPos.y-hm.r);
     // Continuous absorption across the shallows, shelf and deep ocean.
     vec2 p=vWPos.xz;
@@ -56082,6 +56084,12 @@ const waterMat = toon('#ffffff', {
       float ring2 = 1.0 - smoothstep(w*0.5, w, abs(d-rad*0.62));
       foamI = max(foamI, max(ring, ring2*0.8) * fade * (0.6+0.4*r.w));
       dis += (vWPos.xz - r.xy)/max(d,0.1) * ring * fade * 0.5; }
+    { vec2 su=(vWPos.xz-uSimP.xy)/uSimP.z; if(su.x>0.&&su.x<1.&&su.y>0.&&su.y<1.){ float e=1./${SIMN}.;
+      float hc=texture2D(uSim,su).r, ef=smoothstep(0.,.1,min(min(su.x,su.y),min(1.-su.x,1.-su.y)));
+      vec2 g=vec2(texture2D(uSim,su+vec2(e,0.)).r-texture2D(uSim,su-vec2(e,0.)).r, texture2D(uSim,su+vec2(0.,e)).r-texture2D(uSim,su-vec2(0.,e)).r)*ef*3.2; hc*=ef;
+      dis+=g*1.4; slope+=g*1.8; float lit=clamp(g.y*1.3-g.x*.45,-.35,.4); gl_FragColor.rgb*=1.+floor(lit*8.+.5)/8.;
+      gl_FragColor.rgb+=vec3(.06,.085,.09)*(step(.1,length(g))*.6+step(.2,length(g))*.4)*(.6+.4*step(.0,g.y));
+      foamI=max(foamI, smoothstep(.1,.3,hc)*step(.42,vn(vWPos.xz*5.5+uTime*.8))*.95); } }
     if (uRain > 0.02) { float spacing=uTier>1.5?.64:1.1;vec2 cell = floor(vWPos.xz/spacing); float ph0 = uTime*1.6 + h12(cell)*7.0; float ci = floor(ph0); float phs = fract(ph0);
       vec2 c = (cell + 0.25 + 0.5*vec2(h12(cell + ci*1.7), h12(cell*1.31 + ci)))*spacing;
       float ring = 1.0 - smoothstep(0.02, 0.05, abs(length(vWPos.xz - c) - phs*.36*spacing));
@@ -56171,7 +56179,7 @@ const waterMat = toon('#ffffff', {
 }
 const water = new THREE.Mesh(new THREE.PlaneGeometry(64,64,160,160).rotateX(-Math.PI / 2), waterMat);
 water.receiveShadow = true; scene.add(water);
-function addRipple(x, z, s = 1) { ripples[ripI].set(x, z, time, s); ripI = (ripI + 1) % RIPN; }
+function addRipple(x, z, s = 1) { if (SIM.on) { simDrop(x, z, 0.28 + 0.32 * s, -0.24 * s); return; } ripples[ripI].set(x, z, time, s); ripI = (ripI + 1) % RIPN; }
 
 // ---------- grass ----------
 const GRASS_N = 26000, GW = 32;
@@ -59510,7 +59518,8 @@ function updateMagic(dt) {
       for (const d of F.drops) { const off = d.a * (2 + u * 3.5), x = F.o.x + f.x * dist + side.x * off * 3, z = F.o.z + f.z * dist + side.z * off * 3, gy = Math.max(getH(x, z), -0.05);
         const rise = Math.sin(Math.min(1, u * 1.6) * Math.PI * 0.5) * (1 - smooth(0.7, 1, u)); d.m.position.set(x, gy + 0.2 + rise * (1.1 - Math.abs(d.a) * 0.8), z); d.m.scale.set(0.5 + rise * 0.2, 0.3 + rise * 0.55, 0.32); d.m.rotation.y = F.face;
         if (Math.random() < 0.5) parts.emit(x, d.m.position.y + 0.3, z, f.x * 2 + (Math.random() - 0.5), 1.5 + Math.random() * 2, f.z * 2 + (Math.random() - 0.5), 0.55, Math.random() < 0.5 ? [0.9, 0.97, 1] : [0.55, 0.82, 1], 1.1, -8, 0.5);
-        if (getH(x, z) < 0 && Math.random() < 0.15) addRipple(x, z, 0.8); }
+        if (getH(x, z) < 0 && Math.random() < 0.15) addRipple(x, z, 0.8);
+        if (SIM.on && (d.a * 100 | 0) % 2 === 0 && wade(d.m.position) > 0.05) simDrop(x, z, 0.5, 0.05 * (1 - u)); }
       if (Math.floor(dist / 2.4) !== F.lastWet) { F.lastWet = Math.floor(dist / 2.4); for (const off of [-1.4, 1.4]) { const x = F.o.x + f.x * dist + side.x * off * (1 + u), z = F.o.z + f.z * dist + side.z * off * (1 + u); if (getH(x, z) > -0.05) addDecal('wet', x, z, 1.1 + Math.random() * 0.5, 22 + Math.random() * 8); } douse(F.o.x + f.x * dist, F.o.z + f.z * dist, 2.6 + u * 3); }
       for (const e of enemies) { if (e.dead || e.dying || F.hit.has(e)) continue; const rel = e.pos.clone().sub(F.o), along = rel.dot(f), across = Math.abs(rel.dot(side));
         if (Math.abs(along - dist) < 1.1 && across < 2.5 + u * 3) { F.hit.add(e); magicHit(e, 2, f, en => { en.kb.copy(f).multiplyScalar(en.type === 'brute' || en.boss ? 6 : 16); en.burn = 0; en.stag = Math.max(en.stag || 0, 0.8); }); } }
@@ -59536,6 +59545,7 @@ function updateMagic(dt) {
       F.rings.forEach((r, k) => { const rr = 0.6 + u * (2.2 + k * 1.1); r.position.set(me.x, me.y + 0.25 + k * 0.55 + u * 0.8, me.z); r.scale.set(rr, 1 + k, rr); r.rotation.y = time * (8 + k * 3); r.visible = u < 0.92; });
       for (let k = 0; k < 6; k++) { const a = time * 9 + k / 6 * TAU, rad = 0.8 + u * 3.5; parts.emit(me.x + Math.cos(a) * rad, me.y + 0.2 + Math.random() * 2, me.z + Math.sin(a) * rad, -Math.sin(a) * 6, 1.5, Math.cos(a) * 6, 0.35, [0.88, 0.97, 0.92], 1, 0, 3); }
       if (Math.random() < 0.4) parts.emit(me.x + (Math.random() - 0.5) * 3, me.y + 0.1, me.z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 4, 3, (Math.random() - 0.5) * 4, 0.9, [0.45, 0.62, 0.3], 1.2, -3, 1);   // leaves and grass bits
+      if (SIM.on) { const rr = 0.8 + u * 4.2; for (let a = time; a < time + TAU; a += 0.8) { const x = me.x + Math.cos(a) * rr, z = me.z + Math.sin(a) * rr; if (sea19(x, z, true) - getH(x, z) > 0.05) simDrop(x, z, 0.45, -0.035); } }
       { const rr = 0.8 + u * 4.2; for (let a = 0; a < TAU; a += 0.35) grassPush(me.x + Math.cos(a) * rr, me.z + Math.sin(a) * rr, 1.1, Math.cos(a) * 10, Math.sin(a) * 10, dt, 1.6); }
       for (let q = MAGIC.FIRES.length - 1; q >= 0; q--) { const fl = MAGIC.FIRES[q]; if ((fl.x - me.x) ** 2 + (fl.z - me.z) ** 2 < (1 + u * 4) ** 2) { for (let k = 0; k < 5; k++) parts.emit(fl.x, getH(fl.x, fl.z) + 0.2, fl.z, (fl.x - me.x) * 2, 1, (fl.z - me.z) * 2, 0.9, [0.3, 0.27, 0.25], 1.3, 0.5, 1); MAGIC.FIRES.splice(q, 1); } }
       for (const e of enemies) { if (e.dead || e.dying || F.hit.has(e)) continue; const d = e.pos.distanceTo(me); if (d < 1 + u * 4) { F.hit.add(e); const out = e.pos.clone().sub(me).setY(0).normalize(); magicHit(e, 1, out, en => { en.kb.copy(out).multiplyScalar(en.type === 'brute' || en.boss ? 7 : 20); if (!(en.type === 'brute' || en.boss)) en.vy = 4; en.stag = Math.max(en.stag || 0, 0.9); }); } }
@@ -63657,7 +63667,7 @@ function update(dt) {
   trees.forEach((t, k) => { if (t.shake > 0) { t.shake -= dt; placeTree(t, k); } if (!t.alive) { t.resp -= dt; if (t.resp <= 0 && P.pos.distanceTo(new V3(t.x, t.y, t.z)) > 6) { t.alive = true; t.hp = 4; placeTree(t, k); } } });
   rocks.forEach(r => { if (r.shake > 0) { r.shake -= dt; placeRock(r); } if (!r.alive) { r.resp -= dt; if (r.resp <= 0 && Math.hypot(P.pos.x - r.x, P.pos.z - r.z) > 6) { r.alive = true; r.hp = r.maxhp; placeRock(r); } } });
   updateFalls(dt);
-  livingVale(dt);Thorn.update(dt);updateEnemies(dt); updateArrows(dt); updateMagic(dt); updateTutorial(dt); updateShrine(dt); updateBoss(dt);
+  livingVale(dt);Thorn.update(dt);updateEnemies(dt); updateArrows(dt); updateMagic(dt); updateTutorial(dt); updateShrine(dt); updateSim(dt); updateBoss(dt);
   // Defer contacts until both skeletons have their final pose.
   if(!underground){
    if(boot22>=0&&!P.swim&&!P.mountAnim&&!state.mounted&&!P.dead&&P.roll<=0){
@@ -64235,6 +64245,77 @@ function navPad(gp, b, e) {
   if (e(0)) navActivate();
 }
 
+
+// ================= LIVING RIPPLES =================
+// A real wave field (32 m square, 0.25 m cells) that follows you. Splashes, wakes, rain and spells push the surface,
+// the rings spread, cross and bounce off the shore. The water shader reads it for shape, light and foam.
+const SIM = { on: false, dead: false, a: null, b: null, ox: 0, oz: 0, acc: 0, drops: [], wet: false, maskT: 0, swimT: 0, strokeT: 0, lp: new V3(), lh: new V3(), shift: new THREE.Vector2() };
+const SIMD = 32, SIMM = 64;
+function simDrop(x, z, r, str) { if (!SIM.on || SIM.drops.length >= 48) return; if (x < SIM.ox || z < SIM.oz || x > SIM.ox + SIMS || z > SIM.oz + SIMS) return; SIM.drops.push(x, z, r, str); }
+function initSim() {
+  try {
+    if (!renderer.capabilities.isWebGL2 || !(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'))) { SIM.dead = true; return; }
+    const o = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false };
+    SIM.a = new THREE.WebGLRenderTarget(SIMN, SIMN, o); SIM.b = new THREE.WebGLRenderTarget(SIMN, SIMN, o);
+    SIM.maskD = new Uint8Array(SIMM * SIMM * 4); SIM.mask = new THREE.DataTexture(SIM.maskD, SIMM, SIMM); SIM.mask.minFilter = SIM.mask.magFilter = THREE.LinearFilter; SIM.mask.needsUpdate = true;
+    SIM.mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
+      uniforms: { uPrev: { value: null }, uMask: { value: SIM.mask }, uShift: { value: new THREE.Vector2() }, uDrop: { value: Array.from({ length: SIMD }, () => new THREE.Vector4()) }, uN: { value: 0 }, uO: { value: new THREE.Vector2() } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D uPrev, uMask; uniform vec2 uShift, uO; uniform vec4 uDrop[${SIMD}]; uniform int uN; varying vec2 vUv;
+        float at(vec2 q){ return (q.x<0.||q.y<0.||q.x>1.||q.y>1.) ? 0. : texture2D(uPrev,q).r; }
+        void main(){ float e = 1.0/${SIMN}.0; vec2 q = vUv + uShift;
+          vec4 c = (q.x<0.||q.y<0.||q.x>1.||q.y>1.) ? vec4(0.) : texture2D(uPrev, q);
+          float h = ((at(q+vec2(e,0.))+at(q-vec2(e,0.))+at(q+vec2(0.,e))+at(q-vec2(0.,e)))*0.5 - c.g) * 0.986;
+          vec2 w = uO + vUv*${SIMS}.0;
+          for (int i=0;i<${SIMD};i++){ if (i>=uN) break; vec4 d = uDrop[i]; float r = length(w-d.xy)/d.z; if (r<1.0) h += d.w*(0.5+0.5*cos(3.14159*r)); }
+          float m = texture2D(uMask, vUv).r; h = clamp(h*m, -1.5, 1.5);
+          gl_FragColor = vec4(h, c.r*m, 0.0, 1.0); }` });
+    SIM.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), SIM.mat); SIM.quad.frustumCulled = false; SIM.scene = new THREE.Scene(); SIM.scene.add(SIM.quad); SIM.cam = new THREE.Camera();
+    const prev = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); renderer.setClearColor(0x000000, 0);
+    for (const t of [SIM.a, SIM.b]) { renderer.setRenderTarget(t); renderer.clear(true, false, false); }
+    renderer.setRenderTarget(prev); renderer.setClearColor(cc, ca); SIM.on = true;
+  } catch (err) { console.warn('ripples off', err); SIM.dead = true; SIM.on = false; }
+}
+function simMask() { // where the water is: 1 in open water, a little lower in the shallows (they soak up waves), 0 on land (waves bounce)
+  let wet = 0; const c = SIMS / SIMM;
+  for (let j = 0; j < SIMM; j++) for (let i = 0; i < SIMM; i++) { const x = SIM.ox + (i + 0.5) * c, z = SIM.oz + (j + 0.5) * c, d = sea19(x, z, true) - getH(x, z);
+    const m = d <= 0.02 ? 0 : 0.9 + 0.1 * smooth(0.02, 0.45, d); SIM.maskD[(j * SIMM + i) * 4] = m * 255; if (m) wet++; }
+  SIM.mask.needsUpdate = true; SIM.wet = wet > 0;
+}
+function simStep(n) {
+  const u = SIM.mat.uniforms, prev = renderer.getRenderTarget(); u.uO.value.set(SIM.ox, SIM.oz);
+  for (let s = 0; s < n; s++) {
+    const k = Math.min(SIMD, SIM.drops.length / 4 | 0); for (let i = 0; i < k; i++) u.uDrop.value[i].fromArray(SIM.drops, i * 4); u.uN.value = k; SIM.drops.splice(0, k * 4);
+    u.uShift.value.copy(SIM.shift); SIM.shift.set(0, 0); u.uPrev.value = SIM.a.texture;
+    renderer.setRenderTarget(SIM.b); renderer.render(SIM.scene, SIM.cam); const t = SIM.a; SIM.a = SIM.b; SIM.b = t;
+    if (s === 0) addSimSources(1);
+  }
+  renderer.setRenderTarget(prev); simTexU.value = SIM.a.texture; simPU.value.set(SIM.ox, SIM.oz, SIMS);
+}
+const _wv = new V3();
+function wade(pos) { return sea19(pos.x, pos.z, true) - getH(pos.x, pos.z); }
+function addSimSources(frac) { // wakes and swimmers push every step, so the rings come out as a proper V behind you
+  const sp = SIM.spd || 0, f = SIM.dir || _wv.set(0, 0, 1);
+  if (P.swim && !state.mounted) { simDrop(P.pos.x + f.x * 0.45, P.pos.z + f.z * 0.45, 0.5, -0.011 * Math.min(sp, 6) * frac); }
+  else if (!state.mounted && sp > 0.3 && wade(P.pos) > 0.06) simDrop(P.pos.x, P.pos.z, 0.3, -0.006 * Math.min(sp, 7) * frac);
+  if (state.mounted || HS.speed > 0.3) { const hd = wade(HS.pos), hs = SIM.hspd || 0; if (hd > 0.06 && hs > 0.3) { const hf = fwd(HS.face); simDrop(HS.pos.x + hf.x * 0.9, HS.pos.z + hf.z * 0.9, 0.75, -0.009 * Math.min(hs, 12) * frac); simDrop(HS.pos.x - hf.x * 0.6, HS.pos.z - hf.z * 0.6, 0.6, -0.006 * Math.min(hs, 12) * frac); } }
+  const rain = WX.rainL || 0; if (rain > 0.02) for (let i = 0; i < 3; i++) if (Math.random() < rain * 0.9) simDrop(SIM.ox + Math.random() * SIMS, SIM.oz + Math.random() * SIMS, 0.16 + Math.random() * 0.1, -0.1 - Math.random() * 0.08);
+}
+function updateSim(dt) {
+  if (SIM.dead || !started) return; if (!SIM.on) { initSim(); if (!SIM.on) return; }
+  const me = state.mounted ? HS.pos : P.pos, cx = SIM.ox + SIMS / 2, cz = SIM.oz + SIMS / 2;
+  if (Math.abs(me.x - cx) > 5 || Math.abs(me.z - cz) > 5 || SIM.ox === 0 && SIM.oz === 0) { const cell = SIMS / SIMN, nx = Math.round((me.x - SIMS / 2) / cell) * cell, nz = Math.round((me.z - SIMS / 2) / cell) * cell;
+    if (Math.abs(nx - SIM.ox) > SIMS || Math.abs(nz - SIM.oz) > SIMS) SIM.drops.length = 0; SIM.shift.set((nx - SIM.ox) / SIMS, (nz - SIM.oz) / SIMS); SIM.ox = nx; SIM.oz = nz; simMask(); SIM.maskT = 0; }
+  if ((SIM.maskT += dt) > 3) { SIM.maskT = 0; simMask(); }
+  // how fast the swimmer and the horse are moving, from their real motion
+  const id = 1 / Math.max(dt, 1e-3); SIM.spd = Math.hypot(P.pos.x - SIM.lp.x, P.pos.z - SIM.lp.z) * id; if (SIM.spd > 0.2) SIM.dir = _wv.set(P.pos.x - SIM.lp.x, 0, P.pos.z - SIM.lp.z).normalize(); SIM.lp.copy(P.pos);
+  SIM.hspd = Math.hypot(HS.pos.x - SIM.lh.x, HS.pos.z - SIM.lh.z) * id; SIM.lh.copy(HS.pos); if (SIM.spd > 40) SIM.spd = 0; if (SIM.hspd > 40) SIM.hspd = 0;
+  if (P.swim && !state.mounted) { // treading water pulses when still; alternating arm strokes when swimming
+    SIM.swimT += dt; if (SIM.spd < 0.4 && SIM.swimT > 1.15) { SIM.swimT = 0; simDrop(P.pos.x, P.pos.z, 0.55, -0.14); }
+    if (SIM.spd >= 0.4 && (SIM.strokeT += dt) > 0.42) { SIM.strokeT = 0; const sd = fwd(P.face + Math.PI / 2), k = (SIM.st = -(SIM.st || 1)); simDrop(P.pos.x + sd.x * 0.45 * k, P.pos.z + sd.z * 0.45 * k, 0.35, -0.16); } }
+  if (!SIM.wet) { simPU.value.set(-9999, -9999, SIMS); SIM.drops.length = 0; return; }
+  SIM.acc += Math.min(dt, 0.1); let n = 0; while (SIM.acc >= 1 / 30 && n < 4) { SIM.acc -= 1 / 30; n++; } if (n) simStep(n);
+}
 // ================= THE EMBER SHRINE & THE BRAMBLE KNOT =================
 // New journeys start with no magic: fire is earned at the shrine, used to burn the thorn ring, and the rune stone inside teaches the rest.
 // Older saves (state.runes undefined) keep every spell.
@@ -64393,7 +64474,7 @@ function boot(data) {
   if(!(data && data.inv))recover30(sv);
   updateSky(); camFocus.copy(P.pos); camFocus.y += 0.8; refreshUI(); applySettings(); reveal();
   $('load').textContent = 'Wayfarer 27.2 · Tidal Waters • Open Map to choose a journey.'; document.body.classList.remove('loading');
-  if (TEST) { $('intro').style.display = 'none'; document.body.classList.remove('title'); window.__g = {SHRINE,BRAMBLE,useShrine,readRunes,burnBramble,knows,explodeFireball,getH,nearbySolids,roadX,tutStart,TUT,TSTEPS,useWhistle,killEnemy,openTalk,closeTalk,VILLAGERS,castSpell,releaseCharge,cancelCharge,hData,hTex,renderer,scene,nextSpell,MAGIC,SPELLS,Thorn,world23,WX,U,snow22,mountNow,footFX,surf,action20,sites20,pack20,river20,channel20,WX,setWeather,FAUNA, sea19,west19,south19,CHOP,tide19,water,stream19,prints,EXP,H,pollPad,right,aimPip,viewLead,press,stickFace,lockMark,marches,unsealed,marchesTick,rings16,progress,gateTravel,valeAction,doInteract,forgeFoe,depths,fitKit,bladePower,renderInv15:renderInv,equip,villageShop,livingVale,undergroundNow:()=>underground,getH,collide,renderer, horse, scene, knight, saveGame, killEnemy, renderInv, TRADES, FAUNA_POOL, openTalk, closeTalk, TALK, talkSkip, QUEST, openInv, closeInv, navMove, navActivate, NAV, onScreen, settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, closeMenu, drawMap, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; document.body.classList.remove('title'); window.__g = {SIM,simDrop,updateSim,SHRINE,BRAMBLE,useShrine,readRunes,burnBramble,knows,explodeFireball,getH,nearbySolids,roadX,tutStart,TUT,TSTEPS,useWhistle,killEnemy,openTalk,closeTalk,VILLAGERS,castSpell,releaseCharge,cancelCharge,hData,hTex,renderer,scene,nextSpell,MAGIC,SPELLS,Thorn,world23,WX,U,snow22,mountNow,footFX,surf,action20,sites20,pack20,river20,channel20,WX,setWeather,FAUNA, sea19,west19,south19,CHOP,tide19,water,stream19,prints,EXP,H,pollPad,right,aimPip,viewLead,press,stickFace,lockMark,marches,unsealed,marchesTick,rings16,progress,gateTravel,valeAction,doInteract,forgeFoe,depths,fitKit,bladePower,renderInv15:renderInv,equip,villageShop,livingVale,undergroundNow:()=>underground,getH,collide,renderer, horse, scene, knight, saveGame, killEnemy, renderInv, TRADES, FAUNA_POOL, openTalk, closeTalk, TALK, talkSkip, QUEST, openInv, closeInv, navMove, navActivate, NAV, onScreen, settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, closeMenu, drawMap, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));

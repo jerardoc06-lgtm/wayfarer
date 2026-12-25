@@ -104,6 +104,9 @@ Four spells, each with its own casting pose and effect. Cast with R, RT or the s
 ### First Light (guided opening)
 New journeys begin with a short guide that teaches each thing when you first need it: walking, chopping and mining, whistling for the horse and riding to Greenhollow, talking to Hedda, a slime fight, then the Ember Shrine (where you learn Fireball), burning through a ring of brambles, and the rune stone inside that teaches Tidal Surge, Stonebreak and Gale. New journeys start with no magic; older saves keep every spell. It shows controls for touch, controller or keyboard, the compass points to each goal, and you can hide it at any time. Replay it from the Menu.
 
+### Living ripples
+The water near you runs a real wave simulation. Swimming, wading, the horse, splashes, rain, fireballs, Tidal Surge and Gale all push the surface; the rings spread, cross each other, bounce off the shore and fade in the shallows. Devices without float render targets fall back to the older drawn ripples.
+
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
 - Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.
