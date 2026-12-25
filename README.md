@@ -94,6 +94,13 @@ Hand-drawn pixel-art interface in weathered iron, dark leather, antique gold and
 ### The horse
 A destrier with real anatomy (deep chest, sloping shoulders, withers, croup, forearm and gaskin, knees and backward-bending hocks, fetlocks, feathering and white socks), a steel chanfron, crimson caparison with the knight's cross, bridle with brass studs, war saddle, saddlebags and bedroll. Stirrups sit under the knight's boots and the reins run to his hand. Walk, trot, three-beat canter and gallop; ears that flick, prick at your whistle and pin back near danger; breathing that deepens after a hard ride, misty breath on cold nights; rests a hind leg, paws, grazes and drinks at water; rears at nearby thunder; looks toward enemies and braces into your swings; leather creaks as you ride; a soaked coat darkens and drips.
 
+### Magic
+Four spells, each with its own casting pose and effect. Cast with R, RT or the spell button; switch with G, D-pad down, or hold the spell button and slide to pick.
+- **Ember Bolt** (fire): a homing orb that bursts in flame and leaves foes burning.
+- **Tidal Surge** (water): a rolling wave that shoves enemies back, knocks arrows aside and heals you a little. Works while swimming.
+- **Stonebreak** (earth): slam the ground and a line of stone spikes erupts ahead, flinging foes into the air.
+- **Gale** (wind): a whirlwind that throws enemies outward, turns arrows back and carries you forward.
+
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
 - Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.
