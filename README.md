@@ -107,6 +107,9 @@ New journeys begin with a short guide that teaches each thing when you first nee
 ### Living ripples
 The water near you runs a real wave simulation. Swimming, wading, the horse, splashes, rain, fireballs, Tidal Surge and Gale all push the surface; the rings spread, cross each other, bounce off the shore and fade in the shallows. Devices without float render targets fall back to the older drawn ripples.
 
+### Living plants
+Canopies have ragged leaf clusters and clumpy light and shade. Trees bend from the base like real trunks, with the crown lagging behind in the wind. Each tree is a spring: axe blows, the horse and shock rings from fireballs and Gale make it sway and shed leaves. Bushes, ferns, flowers and desert shrubs sway and part around you and the horse, and bushes rustle when you push through.
+
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
 - Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.
