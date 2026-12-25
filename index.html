@@ -60,7 +60,7 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 @media (max-width:520px){#clock{font-size:14px}#clock button{padding:2px 6px}#bar div{width:40px;height:40px}#bar img{width:28px;height:28px}#stat{min-width:150px}}
 </style>
 <div id="hud">
-  <div id="stat" class="pn"><div id="emb" aria-hidden="true"></div><div><div id="ttl">Wayfarer</div><div id="bars"><div id="hpb" title="Health"><div id="hpg"></div><div id="hpf"></div></div><div id="stb" title="Stamina"><div id="stf"></div></div></div></div><div id="res"></div><div id="status"></div></div>
+  <div id="stat" class="pn"><div id="emb" aria-hidden="true"></div><div><div id="ttl">Wayfarer</div><div id="bars"><div id="hpb" title="Health"><div id="hpg"></div><div id="hpf"></div></div><div id="stb" hidden><div id="stf"></div></div></div></div><div id="res"></div><div id="status"></div></div>
   <div id="clock" class="pn"><span id="time">Day 1 · 08:00</span><button id="snd" class="dk">Sound</button><button id="zoom" class="dk" aria-label="Zoom">Zoom</button><button id="bagB" class="dk">Bag</button><button id="craftB" class="dk">Craft</button><button id="menuB">Menu</button></div>
   <div id="compass" class="pn"><i id="cArrow"></i><span id="cTxt"></span></div>
   <div id="discoveryBox" hidden style="position:absolute;top:23%;left:50%;transform:translateX(-50%);text-align:center;text-shadow:1px 2px 2px black;background:linear-gradient(90deg,transparent,#101923d9 18% 82%,transparent);padding:5px 24px;width:min(55vw,405px)"><strong id="discovery" style="font-size:21px;color:#ffe0a0"></strong><div id="discoveryNote" style="font-size:13px"></div></div>
@@ -309,7 +309,7 @@ h2,h3{font-family:var(--serif)}
 #bars{display:grid;gap:4px}
 #hpb,#stb{position:relative;height:12px!important;margin:0!important;background:#140c0a!important;border:2px solid #120d0a!important;
   box-shadow:inset 0 0 0 1px #5a4a3a,0 0 0 1px #6e6b6855,0 1px 0 #000!important;overflow:hidden}
-#stb{height:8px!important}
+#stb{display:none!important}
 #hpf,#stf,#hpg{position:absolute;inset:0;transform-origin:left}
 #hpg{background:#f3d9a0;opacity:.75;transition:transform .45s ease .35s}
 #hpf{background:linear-gradient(#ec6a5c 0 22%,#c7343b 22% 64%,#8a1b22 64% 88%,#4a0d12 88%)!important;transition:transform .12s linear}
@@ -57239,9 +57239,9 @@ const RELICS = {
   heart: { name: 'Heartstone', perk: 'Health returns three times faster away from battle.' },
   ember: { name: 'Ember Core', perk: 'Lets you forge the Sunforged Blade (Craft).' },
   spur: { name: 'Swiftspur', perk: 'Your horse gallops 15% faster.' },
-  pearl: { name: 'Tidepearl', perk: 'Swimming costs half the stamina.' },
+  pearl: { name: 'Tidepearl', perk: 'You swim 40% faster.' },
   seal: { name: 'Seal of the Toll', perk: 'You take 20% less damage.' },
-  charm: { name: 'Millstone Charm', perk: 'Stamina recovers 25% faster.' },
+  charm: { name: 'Millstone Charm', perk: 'Felled trees and broken rocks give one extra.' },
 };
 const hasRelic = k => !!(state.relics && state.relics[k]);
 const CHESTS = [];
@@ -58788,7 +58788,7 @@ const RECIPES = [
   { k: 'campfire', name: 'Campfire', need: { wood: 5, stone: 3 }, desc: 'Heals you nearby and keeps monsters away.' },
   { k: 'salve', name: 'Slime salve', need: { gel: 2 }, desc: 'Restores 45 health.' },
   { k: 'sword2', name: 'Chitin blade', need: { chitin: 4, stone: 6 }, desc: 'Double sword damage. One-time upgrade.' },
-  { k: 'bedroll', icon: 'campfire', name: 'Bedroll', camp: 1, need: { wood: 4, gel: 2 }, desc: 'Build at camp. Resting there leaves you well rested: faster stamina all day.' },
+  { k: 'bedroll', icon: 'campfire', name: 'Bedroll', camp: 1, need: { wood: 4, gel: 2 }, desc: 'Build at camp. Resting there leaves you well rested: you heal twice as fast all day.' },
   { k: 'stable', icon: 'whistle', name: 'Stable', camp: 1, need: { wood: 12, stone: 6 }, desc: 'Build at camp. Your horse answers the whistle 40% faster.' },
   { k: 'cookpot', icon: 'salve', name: 'Cookpot', camp: 1, need: { wood: 6, stone: 4, gel: 2 }, desc: 'Build at camp. Each rest there cooks you a salve.' },
   { k: 'armor2', icon: 'campfire', name: 'Scarab-plate armour', need: { chitin: 6, stone: 6, gel: 2 }, desc: 'Take 30% less damage. One-time upgrade.' },
@@ -58884,7 +58884,7 @@ function updateRest(dt) {
     const full = R.done >= R.left - 1e-4; P.rest = null; P.sleeping = false; P.exhausted = false; P.idleT = 0;
     const atCamp = Math.hypot(P.pos.x - CAMP.x, P.pos.z - CAMP.z) < 9;
     if (full) { state.hp = 100; state.st = 100; toast(`Day ${state.day} — you wake rested`);
-      if (atCamp && state.camp && state.camp.bedroll) { state.restedDay = state.day; setTimeout(() => toast('Well rested: stamina recovers faster today'), 1600); }
+      if (atCamp && state.camp && state.camp.bedroll) { state.restedDay = state.day; setTimeout(() => toast('Well rested: you heal faster today'), 1600); }
       if (atCamp && state.camp && state.camp.cookpot) setTimeout(() => gain('salve', 1, P.pos.clone().setY(P.pos.y + 1.6)), 2600); }
     else toast('You get up from the fire');
     if (!TEST) saveGame();
@@ -58902,19 +58902,19 @@ function parry(e) {
   } SFX.smp('sword_hit_armour_2', P.pos, 0.6, 1.3);
   const hp = new V3(); knight.arms[0].hand.getWorldPosition(hp); burst(hp.x, hp.y, hp.z, 18, [1, 0.88, 0.45], 3.5, 2.5, 0.35, 1, -4); rumble(160, 0.5, 0.9);
 }
-function exhaustedFlash() { P.flashT = 0.35; }
+function exhaustedFlash() {}
 function doDodge() {
   if (!started || P.dead || P.mountAnim) return;
-  if (state.mounted) { if(depth30(HS.pos)>.88)return toast('Swim to shore to charge'); if (HS.charge <= 0 && state.st >= 28 && journey36().energy>=15 && HS.rear <= 0) { HS.charge = 1.2; state.st -= 28;journey36().energy-=15; P.stT = 0; SFX.neigh(HS.pos); shake = Math.max(shake, 0.15); toast('Charge!'); } else if(state.st<28)exhaustedFlash();else if(journey36().energy<15)toast('Let your horse rest'); return; }
-  if (P.swim) { if (state.st < 15 || P.exhausted) { exhaustedFlash(); return; } const iv0 = inputVec(); const d0 = iv0.lengthSq() > 0.04 ? new V3(iv0.x, 0, iv0.y).normalize() : fwd(P.face); P.vel.addScaledVector(d0, 5); P.face = Math.atan2(d0.x, d0.z); state.st -= hasRelic('pearl') ? 7.5 : 15; P.stT = 0; addRipple(P.pos.x, P.pos.z, 1); burst(P.pos.x, 0.05, P.pos.z, 10, [0.92, 0.97, 1], 2, 2.5, 0.5); SFX.step('water', P.pos, true); return; }
+  if (state.mounted) { if(depth30(HS.pos)>.88)return toast('Swim to shore to charge'); if (HS.charge <= 0 && journey36().energy>=15 && HS.rear <= 0) { HS.charge = 1.2; journey36().energy-=15; SFX.neigh(HS.pos); shake = Math.max(shake, 0.15); toast('Charge!'); } else if(state.st<28)exhaustedFlash();else if(journey36().energy<15)toast('Let your horse rest'); return; }
+  if (P.swim) { if (state.st < 15 || P.exhausted) { exhaustedFlash(); return; } const iv0 = inputVec(); const d0 = iv0.lengthSq() > 0.04 ? new V3(iv0.x, 0, iv0.y).normalize() : fwd(P.face); P.vel.addScaledVector(d0, hasRelic('pearl') ? 6.5 : 5); P.face = Math.atan2(d0.x, d0.z); addRipple(P.pos.x, P.pos.z, 1); burst(P.pos.x, 0.05, P.pos.z, 10, [0.92, 0.97, 1], 2, 2.5, 0.5); SFX.step('water', P.pos, true); return; }
   if (P.roll > 0) return; if (state.st < (worn('boots')?16:18) || P.exhausted) { exhaustedFlash(); return; }
   const iv = inputVec(); const dir = iv.lengthSq() > 0.04 ? new V3(iv.x, 0, iv.y).normalize() : fwd(P.face);
-  if ((P.block || P.lock) && Math.abs(dir.dot(fwd(P.face))) < 0.6 && !(P.side > 0)) { P.side = 0.26; P.sideDir = dir; P.iframe = 0.2; state.st -= 12; P.stT = 0; SFX.step(surf(P.pos.x, P.pos.z), P.pos, false); return; }
-  P.roll = 0.42; P.rollDir = dir; P.face = Math.atan2(dir.x, dir.z); P.iframe = 0.34; P.dodgeMsg = false; P.atk = -1; P.charge = -1; state.st = Math.max(0,state.st-(worn('boots')?16:22)); P.stT = 0;
+  if ((P.block || P.lock) && Math.abs(dir.dot(fwd(P.face))) < 0.6 && !(P.side > 0)) { P.side = 0.26; P.sideDir = dir; P.iframe = 0.2; SFX.step(surf(P.pos.x, P.pos.z), P.pos, false); return; }
+  P.roll = 0.42; P.rollDir = dir; P.face = Math.atan2(dir.x, dir.z); P.iframe = 0.34; P.dodgeMsg = false; P.atk = -1; P.charge = -1;
   SFX.roll(); burst(P.pos.x, P.pos.y + 0.1, P.pos.z, 6, [0.8, 0.72, 0.58], 1.5, 1.2, 0.5, 1, -4);
 }
 function startSpin() {
-  P.atk = 0.0001; P.atkTool = 'spin'; P.lastTool = 'spin'; P.atkDur = 0.55; P.atkHit = false; P.swished = false; state.st = Math.max(0, state.st - 30); P.stT = 0;
+  P.atk = 0.0001; P.atkTool = 'spin'; P.lastTool = 'spin'; P.atkDur = 0.55; P.atkHit = false; P.swished = false;
 }
 function resolveSpin() {
   const base = state.mounted ? HS.pos : P.pos, R = state.mounted ? 3.4 : 2.9; let hits = 0;
@@ -58983,7 +58983,7 @@ function resolveHit() {
     if (dist > 0.6 && d.normalize().dot(dir) < (P.kind === 'thrust' ? 0.55 : tool === 'sword' && !fin ? -0.1 : 0.25)) continue;
     let dmg = tool === 'sword' ? bladePower() * (fin ? 2 : 1) : tool==='axe'&&worn('cleaver')?2:1; if (P.riposte > 0 && tool === 'sword') { dmg *= 2; floatText(e.pos.clone().setY(e.pos.y + 1.9), 'Riposte!', '#ffd25a', true); } hurtEnemy(e, dmg, d.lengthSq() ? d : dir.clone(), fin); hits++; rumble(fin ? 140 : 70, fin ? 0.6 : 0.2, fin ? 0.8 : 0.5);
   }
-  if (hits && tool === 'sword'){P.riposte=0;if(worn('tide36'))state.st=Math.min(100,state.st+5);if(fin&&worn('blossom36'))state.hp=Math.min(100,state.hp+3)}
+  if (hits && tool === 'sword'){P.riposte=0;if(worn('tide36'))state.hp=Math.min(100,state.hp+1);if(fin&&worn('blossom36'))state.hp=Math.min(100,state.hp+3)}
   if (hits) P.impact = 0.14;
   if (hits) { hitStop = Math.max(hitStop, fin ? 0.11 : tool === 'sword' ? 0.042 + 0.008 * P.combo : 0.06); shake = Math.max(shake, fin ? 0.3 : 0.14); }
   { let best = null, bd = 2.0; for (const o of placedObjs) { const d = Math.hypot(o.p.x - base.x, o.p.z - base.z); if (d < bd && (d < 0.6 || new V3(o.p.x - base.x, 0, o.p.z - base.z).normalize().dot(dir) > 0.2)) { bd = d; best = o; } }
@@ -58995,7 +58995,7 @@ function resolveHit() {
       for (let i = 0; i < 6; i++) leaf(t.x + (Math.random() - 0.5) * 2 * t.s, t.y + (3 + Math.random()) * t.s, t.z + (Math.random() - 0.5) * 2 * t.s);
       gain('wood', 1, new V3(t.x, t.y + 2.2, t.z));
       if (t.hp > 0 && Math.random() < 0.3 && !state.mounted) { P.stuck = 0.45; floatText(new V3(t.x, t.y + 1.6, t.z), 'Stuck!', '#e8d0a0'); }
-      if (t.hp <= 0) { t.alive = false; t.resp = 140; const fd = new V3(t.x - base.x, 0, t.z - base.z); if (fd.lengthSq() < 0.01) fd.copy(dir); spawnFall(t, fd.normalize()); gain('wood', 3, new V3(t.x, t.y + 3, t.z)); }
+      if (t.hp <= 0) { t.alive = false; t.resp = 140; const fd = new V3(t.x - base.x, 0, t.z - base.z); if (fd.lengthSq() < 0.01) fd.copy(dir); spawnFall(t, fd.normalize()); gain('wood', hasRelic('charm') ? 4 : 3, new V3(t.x, t.y + 3, t.z)); }
       placeTree(t, best); }
   }
   if (!underground && tool === 'pick') {
@@ -59005,7 +59005,7 @@ function resolveHit() {
       P.recoil = 0.22; SFX.smp('arrow_hit_stone_1', new V3(best.x, best.y, best.z), 0.5); for (let i = 0; i < 8; i++) parts.emit(best.x - dir.x * best.s * 0.6, best.y + best.s * 0.5, best.z - dir.z * best.s * 0.6, (Math.random() - 0.5) * 5, 2 + Math.random() * 3, (Math.random() - 0.5) * 5, 0.25, [1, 0.92, 0.55], 1, -12);
       gain('stone', 1, new V3(best.x, best.y + best.s + 0.6, best.z));
       const brk = best.hp <= 0; SFX.mine(new V3(best.x, best.y, best.z), brk); SFX.smp('arrow_hit_stone_1', new V3(best.x, best.y, best.z), brk ? 0.5 : 0.32, brk ? 0.7 : 0.85);
-      if (brk) { best.alive = false; best.resp = 160; gain('stone', 2, new V3(best.x, best.y + 1.5, best.z)); burst(best.x, best.y + 0.4, best.z, 30, [0.7, 0.66, 0.6], 4, 4, 0.9); shake = 0.25; }
+      if (brk) { best.alive = false; best.resp = 160; gain('stone', hasRelic('charm') ? 3 : 2, new V3(best.x, best.y + 1.5, best.z)); burst(best.x, best.y + 0.4, best.z, 30, [0.7, 0.66, 0.6], 4, 4, 0.9); shake = 0.25; }
       placeRock(best); }
   }
 }
@@ -60359,10 +60359,10 @@ function updateEnemies(dt) {
 function hurtPlayer(d, dir, src) {
   if (P.iframe > 0 && !P.dead) { if (!P.dodgeMsg) { P.dodgeMsg = true; floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Dodged', '#bfe7ff'); } return; }
   if (P.block && src && !P.dead && fwd(P.face).dot(dir.clone().negate()) > 0.15) {
-    if (P.blockT < 0.3) { parry(src); return; }
-    state.st -= 20-(worn('thorn36')?11:0)-(worn('grip')?3:0)-(worn('ward')?5:worn('crest')?9:0); P.stT = 0; SFX.clang(false); SFX.smp('sword_hit_armour_2', P.pos, 0.55, 0.85); const hp = new V3(); knight.arms[0].hand.getWorldPosition(hp); burst(hp.x, hp.y, hp.z, 10, [1, 1, 0.95], 3, 2, 0.25, 1, -4);
+    if (P.blockT < (worn('grip') ? 0.45 : 0.3)) { parry(src); return; }
+    SFX.clang(false); SFX.smp('sword_hit_armour_2', P.pos, 0.55, 0.85); const hp = new V3(); knight.arms[0].hand.getWorldPosition(hp); burst(hp.x, hp.y, hp.z, 10, [1, 1, 0.95], 3, 2, 0.25, 1, -4);
     const heavyB = (src.dmg || 0) >= 16; P.vel.addScaledVector(dir, heavyB ? 5 : 3); src.kb.copy(dir).negate().multiplyScalar(4); P.blockHit = heavyB ? 0.4 : 0.25;
-    if (state.st <= 0) { state.st = 0; P.guardBreak = 0.9; P.block = false; P.flinch = 0.3; floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Guard broken', '#ff9a7a'); SFX.smp('shield_break_1', P.pos, 0.6); d = Math.round(d * 0.5); }
+    if (heavyB && !worn('thorn36') && !worn('crest')) { P.guardBreak = 0.9; P.block = false; P.flinch = 0.3; floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Guard broken', '#ff9a7a'); SFX.smp('shield_break_1', P.pos, 0.6); d = Math.round(d * (worn('ward') ? 0.25 : 0.5)); }
     else { floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Blocked', '#d8dde4'); rumble(80, 0.3, 0.4); return; }
   }
   if (P.inv > 0 || P.dead || P.mountAnim || P.sleeping) return; if(state.mounted&&worn("crown36"))d*=.75; d = Math.max(1, Math.round(d * (worn('bark')?.8:worn('coat')?.88:1)*(worn('rack')?.85:worn('helm')?.92:1)*(state.armorLv > 1 ? 0.7 : 1) * (hasRelic('seal') ? 0.8 : 1))); state.hp -= d; P.inv = 0.7; P.flinch = 0.3; shake = 0.25; hitStop = Math.max(hitStop, 0.05); $('hurt').style.opacity = settings.calm ? 0.4 : 1; setTimeout(() => $('hurt').style.opacity = 0, 180);
@@ -60834,8 +60834,8 @@ const outfitting={
  blossom36:['Blossom blade','Sword','Legendary','+2 sword damage and 3 health on a finishing blow',0,'#ffa4d4'],
  crown36:['Royal cavalry armor','Chest','Legendary','25% less damage while mounted',0,'#ffc756'],
  ice36:['Rimehammer','Sword','Legendary','+3 damage and faster guard breaks',0,'#93f4ff'],
- thorn36:['Livingwood shield','Shield','Legendary','Blocks cost 11 less stamina',0,'#87de92'],
- tide36:['Tidebreaker','Sword','Legendary','+2 damage and 5 stamina on a hit',0,'#42ebdf'],
+ thorn36:['Livingwood shield','Shield','Legendary','Your guard holds against every blow',0,'#87de92'],
+ tide36:['Tidebreaker','Sword','Legendary','+2 damage and heals 1 on a hit',0,'#42ebdf'],
  sun36:['Sunforged spear','Sword','Legendary','Long thrusts and +2 damage',0,'#ffab57'],
  scrap:['Scrap King’s cleaver','Sword','Relic','+2 sword damage',0,'#ff8544'],
  thornknife:['Thorn knife','Sword','Rare','+1 sword damage',0,'#a3cb60'],
@@ -60844,13 +60844,13 @@ const outfitting={
  rack:['Crown of autumn','Head','Relic','15% less damage',0,'#ff7228'],
  helm:['Cinder helm','Head','Fine','8% less damage',16,'#d9a452'],
  coat:['Rill brigandine','Chest','Rare','12% less damage',28,'#348b9a'],
- grip:['Forgemaster gloves','Hands','Fine','Blocks cost 3 less stamina',13,'#b14f30'],
- boots:['Courier boots','Feet','Fine','Rolls cost 6 less stamina',12,'#ae7049'],
+ grip:['Forgemaster gloves','Hands','Fine','A wider window to parry',13,'#b14f30'],
+ boots:['Courier boots','Feet','Fine','You move 10% faster on foot',12,'#ae7049'],
  edge:['Bell steel','Sword','Rare','+1 sword damage',25,'#94e6ff'],
  root:['Ashen vow','Sword','Relic','+2 sword damage',0,'#ffad42'],
  cleaver:['Forester axe','Axe','Fine','Double woodcutting power and +1 damage',17,'#a1c685'],
- ward:['Oak buckler','Shield','Fine','Blocks cost 5 less stamina',14,'#bc813d'],
- crest:['Sun shield','Shield','Rare','Blocks cost 9 less stamina',0,'#ffe381']
+ ward:['Oak buckler','Shield','Fine','Heavy blows through your guard deal a quarter damage',14,'#bc813d'],
+ crest:['Sun shield','Shield','Rare','Your guard holds against heavy blows',0,'#ffe381']
 };
 function progress(){
  return state.vale??={gold:18,bag:[],kit:{},flags:{},stock:{},day:0,depth:'',runes:0};
@@ -62719,8 +62719,7 @@ function update(dt) {
 
   // --- stamina
   if (P.iframe > 0) P.iframe -= dt;
-  P.stT += dt; if (P.stT > 0.7) state.st = Math.min(100, state.st + 30 * (hasRelic('charm') ? 1.25 : 1) * (state.restedDay === state.day && state.t < 0.8 ? 1.4 : 1) * dt);
-  if (state.st <= 0) { state.st = 0; P.exhausted = true; } else if (P.exhausted && state.st > 30) P.exhausted = false;
+  state.st = 100; P.exhausted = false;   // stamina is gone: running, swimming, rolling and fighting are free
   // --- block
   if (P.guardBreak > 0) P.guardBreak -= dt; if (P.riposte > 0) P.riposte -= dt;
   if ((blockKey || blockTouch || padBlock) && !state.mounted && !P.swim && P.roll <= 0 && !P.mountAnim && P.atk < 0 && !P.dead && !(P.guardBreak > 0) && !P.sleeping) { if (!P.block) { P.block = true; P.blockT = 0; P.charge = -1; } P.blockT += dt; P.stT = Math.min(P.stT, 0.3); } else P.block = false;
@@ -62795,8 +62794,7 @@ function update(dt) {
     if (!P.swim && depth > 1.0 && !P.mountAnim) { P.swim = true; P.atk = -1; P.charge = -1; SFX.smp('water_splash_02', P.pos, 0.55); burst(P.pos.x,sea19(P.pos.x,P.pos.z)+.05,P.pos.z,16,[.62,.77,.8],2.1,3.3,.46,.76); addRipple(P.pos.x, P.pos.z, 1.3); addRipple(P.pos.x + 0.3, P.pos.z - 0.2, 0.8); SFX.step('water', P.pos, true); }
     else if (P.swim && depth < 0.85) P.swim = false;
     const sprint = run && !P.exhausted && want.lengthSq() > 0.01 && P.charge < 0; P.sprinting = sprint;
-    if (sprint) { state.st=Math.max(0,state.st-16*dt); P.stT = 0; }
-    const sp = P.swim ? (sprint ? 3.8 : 2.6) : (sprint ? 6.4 : 2.2) * (1-.54*smooth(.04,1.,depth)) * (P.atk >= 0 ? 0.45 : 1) * (P.charge >= 0 || P.block ? 0.4 : 1);
+    const sp = P.swim ? (sprint ? 3.8 : 2.6) * (hasRelic('pearl') ? 1.4 : 1) : (sprint ? 6.4 : 2.2) * (worn('boots') ? 1.1 : 1) * (1-.54*smooth(.04,1.,depth)) * (P.atk >= 0 ? 0.45 : 1) * (P.charge >= 0 || P.block ? 0.4 : 1);
     if(P.briar>0)P.briar-=dt;
     const tv = want.clone().multiplyScalar(sp*(P.briar>0?.33:1));
     if (P.down > 0) { P.down -= dt; P.vel.multiplyScalar(Math.max(0, 1 - 6 * dt)); }
@@ -63344,7 +63342,7 @@ function update(dt) {
   const stTxt = exposed ? (WX.sandL > 0.4 ? 'Sandblasted — find shelter by a fire' : 'Cold — warm up by a fire') : '';
   if ($('status').textContent !== stTxt) $('status').textContent = stTxt;
   if (exposed) { if (state.hp > 15) state.hp = Math.max(15, state.hp - dt * 0.9); }
-  else if (!P.dead && state.hp < 100) state.hp = Math.min(100, state.hp + dt * (nearFire ? 8 : 0.6) * (hasRelic('heart') && !enemies.some(e => !e.dead && e.pos.distanceToSquared(P.pos) < 144) ? 3 : 1));
+  else if (!P.dead && state.hp < 100) state.hp = Math.min(100, state.hp + dt * (nearFire ? 8 : 0.6) * (state.restedDay === state.day && state.t < 0.8 ? 2 : 1) * (hasRelic('heart') && !enemies.some(e => !e.dead && e.pos.distanceToSquared(P.pos) < 144) ? 3 : 1));
 
   // --- wind life: leaves and fireflies
   const fc = camFocus;
