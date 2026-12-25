@@ -101,6 +101,9 @@ Four spells, each with its own casting pose and effect. Cast with R, RT or the s
 - **Stonebreak** (earth): slam the ground and a line of stone spikes erupts ahead, flinging foes into the air and leaving cracked ground and rubble.
 - **Gale** (wind): a whirlwind that throws enemies outward, turns arrows back, flattens the grass, blows out small fires and carries you forward.
 
+### First Light (guided opening)
+New journeys begin with a short guide that teaches each thing when you first need it: walking, chopping and mining, whistling for the horse and riding to Greenhollow, talking to Hedda, a slime fight, then fire and the other spells. It shows controls for touch, controller or keyboard, the compass points to each goal, and you can hide it at any time. Replay it from the Menu.
+
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
 - Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.

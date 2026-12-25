@@ -112,6 +112,7 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #go{margin-top:8px;font:700 18px "Pixelify Sans",monospace;color:#1b130b;background:var(--gold);border:2px solid #000;padding:10px 26px}
 #dead{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);font-size:34px;color:var(--red);text-shadow:3px 3px 0 #000}
 </style>
+<div id="tut" hidden><div id="tutStep"></div><div id="tutTitle"></div><div id="tutHint"></div><button id="tutSkip" aria-label="Hide the guide">Hide</button></div>
 <div id="spellHud" title="Spell · R to cast, G to switch"><img alt=""><i class="cdr"></i><span id="spellName"></span></div>
 <div id="dead"><div class="orn"></div><div class="dt">Fallen</div><div class="orn" style="transform:scaleY(-1)"></div><div class="ds">The fire at camp calls you back…</div></div>
 <style>
@@ -134,6 +135,19 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #cArrow{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:12px solid var(--gold);display:inline-block}
 #editBar{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);padding:12px;display:none;text-align:center;width:min(360px,90vw)}
 .paused #touch,.paused #compass,.pad #touch{display:none!important}
+#tut{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 62px);transform:translateX(-50%);width:min(400px,calc(100vw - 24px));padding:6px 14px 8px;text-align:center;pointer-events:none;z-index:6;
+  background:linear-gradient(#2a1f17ee,#1a120dee);border:10px solid transparent;border-image:var(--ui-f-thin) 8/10px stretch;box-shadow:0 4px 10px #000a;transition:opacity .35s,transform .35s}
+#tut.pop{animation:tutIn .5s var(--ease,ease)}@keyframes tutIn{from{opacity:0;transform:translate(-50%,-10px)}}
+#tut.bye{opacity:0;transform:translate(-50%,-10px)}
+#tutStep{font:600 10px var(--serif,Georgia);letter-spacing:.18em;text-transform:uppercase;color:#c9a35e}
+#tutTitle{font:700 17px var(--serif,Georgia);letter-spacing:.06em;color:#f6dd92;text-shadow:0 2px 0 #000;margin:1px 0 2px}
+#tutHint{font:15px/1.3 var(--book,Georgia);color:#efe1bf}
+#tut.ok #tutTitle:before{content:'✓ ';color:#9fe08a}
+#tut.ok{box-shadow:0 0 0 2px #9fe08a66,0 4px 10px #000a}
+#tutSkip{position:absolute;right:-4px;top:-6px;pointer-events:auto;font:600 10px var(--serif,Georgia);letter-spacing:.08em;color:#bfa982;background:#1a120d;border:1px solid #86601f;padding:2px 6px;cursor:pointer}
+@media (max-width:560px){#tut{top:calc(max(10px,env(safe-area-inset-top)) + 128px)}#tutTitle{font-size:15px}#tutHint{font-size:14px}}
+@media (orientation:landscape) and (max-height:500px){#tut{top:calc(max(6px,env(safe-area-inset-top)) + 40px);zoom:.82}}
+body:has(#tut:not([hidden])) #toast{top:auto!important;bottom:calc(120px + var(--safeB))}
 /* phones held sideways: the screen is short, so the interface shrinks and hugs the edges to leave the world visible */
 @media (orientation:landscape) and (max-height:500px){
   :root{--hudL:.74}
@@ -185,7 +199,7 @@ body.pad:has(#energy36:not([hidden])) #prompt{bottom:calc(114px + var(--safeB))!
 </style>
 <div id="menu" class="pn">
   <div class="tabs"><button data-t="main" class="on">Menu</button><button data-t="set">Settings</button><button data-t="map">Map</button><button data-t="help">Controls</button></div>
-  <section id="t_main" class="on"><button id="openStable36">Horse &amp; saddlebags</button><div id="stable36" hidden><div id="stableBody36"></div></div><button id="mResume">Resume</button><button id="mShore" style="display:none">Return to shore</button><button id="mBag">Satchel</button><button id="mPhoto">Photo mode</button><button id="mSave">Save now</button><button id="mNew">New journey</button></section>
+  <section id="t_main" class="on"><button id="openStable36">Horse &amp; saddlebags</button><div id="stable36" hidden><div id="stableBody36"></div></div><button id="mResume">Resume</button><button id="mTut">Replay first steps</button><button id="mShore" style="display:none">Return to shore</button><button id="mBag">Satchel</button><button id="mPhoto">Photo mode</button><button id="mSave">Save now</button><button id="mNew">New journey</button></section>
   <section id="t_set">
     <label>Master volume<input type="range" id="sMaster" min="0" max="100"></label>
     <label>Music<input type="range" id="sMusic" min="0" max="100"></label>
@@ -58711,7 +58725,7 @@ let introFire = window.__introFire || null;
 if (!window.__logoDone) { const L = window.UIA && UIA.logo(); if (L) { const c = $('logoC'); c.width = L.width; c.height = L.height; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(L, 0, 0); }
 }
 if (!introFire && window.WFFire) introFire = WFFire($('fireC'));
-function startGame() { if (started) return; started = true; SFX.init(); document.body.classList.remove('title'); const it = $('intro'); it.style.transition = 'opacity .6s ease'; it.style.opacity = '0'; it.style.pointerEvents = 'none'; setTimeout(() => { it.style.display = 'none'; introFire && introFire.stop(); }, 650); }
+function startGame() { if (started) return; started = true; setTimeout(() => { if (state.tut != null && !state.tutDone) tutStart(state.tut | 0); }, 900); SFX.init(); document.body.classList.remove('title'); const it = $('intro'); it.style.transition = 'opacity .6s ease'; it.style.opacity = '0'; it.style.pointerEvents = 'none'; setTimeout(() => { it.style.display = 'none'; introFire && introFire.stop(); }, 650); }
 $('intro').addEventListener('pointerdown', e => { if (e.target.closest('#howB,#howto')) return; e.preventDefault(); startGame(); });
 $('howB').addEventListener('click', () => { $('intro').classList.toggle('how'); $('howB').textContent = $('intro').classList.contains('how') ? 'Hide controls' : 'How to play'; });
 
@@ -59308,6 +59322,7 @@ function handPos() { return knight.arms[1].hand.localToWorld(new V3(0, -0.05, 0.
 function fireSpell(c) {
   const me = state.mounted ? HS.pos : P.pos, face = state.mounted ? HS.face : P.face, f = fwd(face), h = handPos();
   if (c.k === 'fire') { launchFireball(c); }
+  if (c.k !== 'fire') TUT.flags.other = (TUT.flags.other || 0) + 1;
   if (c.k === 'water') {
     const drops = []; for (let i = 0; i < 13; i++) { const a = (i - 6) * 0.11, m = magMesh(SPH8, magM.water, 0.3), cap = new THREE.Mesh(SPH8, magM.foam); cap.position.set(0, 0.75, 0.25); cap.scale.set(0.8, 0.35, 0.6); m.add(cap); drops.push({ m, a }); }
     MAGIC.fx.push({ k: 'wave', drops, o: me.clone(), face, t: 0, life: 0.9, hit: new Set() });
@@ -59382,7 +59397,7 @@ function releaseCharge() {
   const S = SPELLS[c.i]; MAGIC.cd[c.i] = S.cd + 0.6 * c.k;
   P.cast = { i: c.i, k: 'fire', t: 0, dur: S.dur, at: S.at, fired: false, orb: c.orb, chargeK: c.k, target: c.target.clone() };
 }
-function launchFireball(c) {
+function launchFireball(c) { TUT.flags.fire = (TUT.flags.fire || 0) + 1;
   const from = c.orb.position.clone(), T = c.target, range = Math.hypot(T.x - from.x, T.z - from.z), Tf = flightT(range);
   const v = new V3((T.x - from.x) / Tf, (T.y - from.y) / Tf + 0.5 * GRAV * Tf, (T.z - from.z) / Tf);
   MAGIC.fx.push({ k: 'fireball', orb: c.orb, pos: from, v, k2: c.chargeK, t: 0, life: Tf + 0.6 });
@@ -61380,7 +61395,7 @@ function talkTree(v) {
     secret: () => ({ say: (state.relics || {}).heart ? '[surprised]You already beat the big sea knight! You know ALL the secrets.' : '[worried]_There’s a giant rusty knight under the chapel on the island._ He’s guarding treasure. Bram says I made it up. I didn’t.', opts: [{ t: 'Back to other things.', go: 'start' }, bye] }),
   };
 }
-function openTalk(v) {
+function openTalk(v) { TUT.flags.talked = v.name;
   if (TALK.v) return; TALK.v = v; TALK.tree = talkTree(v); document.dispatchEvent(new Event('wayfarer-release')); paused = true; document.body.classList.add('paused', 'talking');
   $('dlg').style.display = 'block'; $('dlgN').textContent = v.name; v.bub.style.display = 'none'; v.sayT = 0; SFX.click(); TALK.z0 = viewZoom; TALK.ease = 0; talkGo('start');
 }
@@ -63636,7 +63651,7 @@ function update(dt) {
   trees.forEach((t, k) => { if (t.shake > 0) { t.shake -= dt; placeTree(t, k); } if (!t.alive) { t.resp -= dt; if (t.resp <= 0 && P.pos.distanceTo(new V3(t.x, t.y, t.z)) > 6) { t.alive = true; t.hp = 4; placeTree(t, k); } } });
   rocks.forEach(r => { if (r.shake > 0) { r.shake -= dt; placeRock(r); } if (!r.alive) { r.resp -= dt; if (r.resp <= 0 && Math.hypot(P.pos.x - r.x, P.pos.z - r.z) > 6) { r.alive = true; r.hp = r.maxhp; placeRock(r); } } });
   updateFalls(dt);
-  livingVale(dt);Thorn.update(dt);updateEnemies(dt); updateArrows(dt); updateMagic(dt); updateBoss(dt);
+  livingVale(dt);Thorn.update(dt);updateEnemies(dt); updateArrows(dt); updateMagic(dt); updateTutorial(dt); updateBoss(dt);
   // Defer contacts until both skeletons have their final pose.
   if(!underground){
    if(boot22>=0&&!P.swim&&!P.mountAnim&&!state.mounted&&!P.dead&&P.roll<=0){
@@ -64040,8 +64055,10 @@ function updateCompass() {
   if (A) { const [k, d, q] = A; if (!(k === 'sails' && q.st === 2)) { [tx, tz] = d.target(); label = d.name; min = 6; } }
   if (A && A[0] === 'toll' && A[2].st === 1) { tx = CAMP.x; tz = CAMP.z; label = 'Camp'; min = 25; }
   const dest=journey36().pin;
-  if(journey36().hide){$('compass').style.display='none';return}
+  const tt = tutTarget();
+  if(journey36().hide && !tt){$('compass').style.display='none';return}
   if(dest){[tx,tz,label]=dest;min=0}
+  else if (tt) { [tx, tz, label] = tt; min = 2.5; }
   const dx = tx - P.pos.x, dz = tz - P.pos.z, d = Math.hypot(dx, dz), show = d > min && !paused && !photo;
   $('compass').style.display = show ? 'flex' : 'none'; if (!show) return;
   $('cArrow').style.transform = `rotate(${Math.atan2(dx, -dz)}rad)`; const t = `${label} ${Math.round(d)} m`; if ($('cTxt').textContent !== t) $('cTxt').textContent = t;
@@ -64173,6 +64190,8 @@ function invDetail() {
 function openInv() { if (!started || photo || editLayout) return; if (paused) closeMenu(); if ($('craft').style.display === 'block') toggleCraft(); document.dispatchEvent(new Event('wayfarer-release')); invOpen = true; paused = true; document.body.classList.add('paused'); $('inv').style.display = 'block'; renderInv(); SFX.click(); navShow(null); NAV.dir = 'u'; NAV.t = 0.5; }
 function closeInv() { invOpen = false; paused = false; document.body.classList.remove('paused'); $('inv').style.display = 'none'; last = performance.now(); navShow(null); }
 $('invX').onclick = closeInv; $('bagB').onclick = () => invOpen ? closeInv() : openInv(); $('mBag').onclick = () => { closeMenu(); openInv(); };
+$('mTut').onclick = () => { closeMenu(); tutStart(0); };
+$('tutSkip').onclick = e => { e.stopPropagation(); tutEnd(true); };
 $('stat').addEventListener('pointerdown', e => { if (started && !paused) { e.stopPropagation(); openInv(); } });
 addEventListener('keydown', e => { if (!started) return; if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); invOpen ? closeInv() : openInv(); } else if (invOpen && e.code === 'Escape') { e.stopImmediatePropagation(); closeInv(); } }, true);
 
@@ -64210,6 +64229,54 @@ function navPad(gp, b, e) {
   if (e(0)) navActivate();
 }
 
+// ================= FIRST LIGHT: the guided opening =================
+// Teaches by doing, one small goal at a time. New journeys start it; Menu → "Replay first steps" runs it again.
+const TUT = { el: null, t: 0, data: {}, flags: {}, doneT: 0, foes: [] };
+const devK = () => document.body.classList.contains('pad') ? 'pad' : document.body.classList.contains('touch') ? 'touch' : 'key';
+const nearestOf = (list, ok) => { let b = null, bd = 1e9; for (const o of list) { if (!ok(o)) continue; const d = (o.x - P.pos.x) ** 2 + (o.z - P.pos.z) ** 2; if (d < bd) { bd = d; b = o; } } return b; };
+const hedda = () => (typeof VILLAGERS !== 'undefined' ? VILLAGERS.find(v => v.name === 'Hedda') : null);
+const TSTEPS = [
+  { title: 'Stretch your legs', hint: { key: 'Walk with WASD or the arrow keys.', touch: 'Drag on the left half of the screen to walk.', pad: 'Walk with the left stick.' },
+    begin: d => { d.x = P.pos.x; d.z = P.pos.z; }, check: d => Math.hypot(P.pos.x - d.x, P.pos.z - d.z) > 5 },
+  { title: 'Gather firewood', hint: { key: 'Press 2 for the axe, then Space beside a tree.', touch: 'Tap the axe in the hotbar, then the big button beside a tree.', pad: 'LB / RB to the axe, then A beside a tree.' },
+    begin: d => { d.w = state.inv.wood || 0; }, target: () => { const t = nearestOf(trees, t => t.alive); return t ? [t.x, t.z, 'A tree'] : null; }, check: d => (state.inv.wood || 0) >= d.w + 3 },
+  { title: 'Break some stone', hint: { key: 'Press 3 for the pickaxe and strike a rock.', touch: 'Tap the pickaxe, then the big button beside a rock.', pad: 'Switch to the pickaxe and press A beside a rock.' },
+    begin: d => { d.s = state.inv.stone || 0; }, target: () => { const r = nearestOf(rocks, r => r.alive); return r ? [r.x, r.z, 'A rock'] : null; }, check: d => (state.inv.stone || 0) >= d.s + 2 },
+  { title: 'Call your horse', hint: { key: 'Press H to whistle.', touch: 'Pick the whistle in the hotbar and use it.', pad: 'Press Y to whistle.' },
+    begin: d => { d.d0 = HS.pos.distanceTo(P.pos); }, check: d => HS.called || (HS.pos.distanceTo(P.pos) < 3.5 && d.d0 > 3.5) || (state.mounted) },
+  { title: 'Into the saddle', hint: { key: 'Walk up to the horse and press E.', touch: 'Walk up to the horse and tap Ride.', pad: 'Walk up to the horse and press X.' },
+    target: () => [HS.pos.x, HS.pos.z, 'Your horse'], check: () => state.mounted },
+  { title: 'Ride to Greenhollow', hint: { key: 'Follow the compass. Hold Shift to gallop.', touch: 'Follow the compass. Tap Run to gallop.', pad: 'Follow the compass. Click the left stick to gallop.' },
+    target: () => { const h = hedda(); return h ? [h.pos.x, h.pos.z, 'Greenhollow'] : [1, -40, 'Greenhollow']; }, check: () => { const h = hedda(), p = state.mounted ? HS.pos : P.pos; return h ? Math.hypot(p.x - h.pos.x, p.z - h.pos.z) < 10 : true; } },
+  { title: 'Greet Hedda the miller', hint: { key: 'Walk up to her and press E to talk.', touch: 'Walk up to her and tap Talk.', pad: 'Walk up to her and press X to talk.' },
+    target: () => { const h = hedda(); return h && h.root.visible ? [h.pos.x, h.pos.z, 'Hedda'] : null; }, check: () => TUT.flags.talked === 'Hedda' && !TALK.v,
+    skipIf: () => { const h = hedda(); return !h || !h.root.visible; } },
+  { title: 'Trouble on the road', hint: { key: 'Space or click to swing (hold to spin). K or right-click to roll away.', touch: 'Big button to swing, hold it to spin. Roll to dodge.', pad: 'A to swing, hold it to spin. B to roll.' },
+    begin: () => { TUT.foes = []; const p = state.mounted ? HS.pos : P.pos, f = fwd(state.mounted ? HS.face : P.face); for (let i = 0; i < 2; i++) { const x = p.x + f.x * 7 + (i - 0.5) * 2.5, z = p.z + f.z * 7 + (i - 0.5) * 1.5; const e = buildSlime(); setupEnemy(e, x, getH(x, z), z); TUT.foes.push(e); } },
+    target: () => { const e = TUT.foes.find(e => !e.dead); return e ? [e.pos.x, e.pos.z, 'Slime'] : null; }, check: () => TUT.foes.every(e => e.dead || e.dying || !enemies.includes(e)) },
+  { title: 'Call on fire', hint: { key: 'Hold R to grow a fireball. Point with the mouse to aim, release to throw.', touch: 'Hold the flame button to grow a fireball, drag to aim, let go to throw.', pad: 'Hold RT to grow a fireball, aim with the right stick, release to throw.' },
+    begin: () => { state.spell = 0; TUT.flags.fire = 0; if (typeof magicUI === 'function') magicUI(true); }, check: () => TUT.flags.fire > 0 },
+  { title: 'The other elements', hint: { key: 'Press G to switch to water, earth or wind, then R to cast.', touch: 'Tap the small rune beside the flame button to switch, then cast.', pad: 'D-pad down to switch spells, then RT to cast.' },
+    begin: () => { TUT.flags.other = 0; }, check: () => TUT.flags.other > 0 },
+  { title: 'The road is yours', hint: { key: 'Open the Map (Esc) to choose a journey, or simply wander.', touch: 'Open the Map from the menu to choose a journey, or simply wander.', pad: 'Press Start and open the Map to choose a journey, or simply wander.' },
+    begin: () => { state.inv.salve = (state.inv.salve || 0) + 1; refreshUI(); }, check: () => TUT.t > 7, last: true },
+];
+function tutStart(i = 0) { state.tutDone = false; state.tut = i; TUT.t = 0; TUT.doneT = 0; TUT.data = {}; const S = TSTEPS[i]; if (S.begin) S.begin(TUT.data); tutRender(true); }
+function tutEnd(skipped) { state.tutDone = true; state.tut = null; TUT.foes = []; const el = $('tut'); el.classList.add('bye'); setTimeout(() => { el.hidden = true; el.classList.remove('bye'); }, 400); if (skipped) toast('Guide hidden · replay it from the Menu'); saveGame && !TEST && saveGame(); }
+function tutTarget() { if (state.tut == null || state.tutDone) return null; const S = TSTEPS[state.tut]; return S && S.target ? S.target() : null; }
+let tutKey = '';
+function tutRender(force) { const el = $('tut'); if (state.tut == null || state.tutDone) { el.hidden = true; return; } const S = TSTEPS[state.tut], k = state.tut + devK() + (TUT.doneT > 0);
+  if (!force && k === tutKey) return; tutKey = k; el.hidden = false;
+  $('tutStep').textContent = S.last ? 'First Light · complete' : `First Light · ${state.tut + 1} of ${TSTEPS.length - 1}`; $('tutTitle').textContent = S.title; $('tutHint').textContent = S.hint[devK()];
+  el.classList.toggle('ok', TUT.doneT > 0); if (force) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } }
+function updateTutorial(dt) {
+  if (state.tut == null || state.tutDone || !started) return; const S = TSTEPS[state.tut]; if (!S) { tutEnd(); return; }
+  if (paused && !TALK.v) { tutRender(); return; }
+  TUT.t += dt;
+  if (TUT.doneT > 0) { TUT.doneT -= dt; if (TUT.doneT <= 0) { if (S.last) { tutEnd(); return; } tutStart(state.tut + 1); } tutRender(); return; }
+  if ((S.skipIf && S.skipIf()) || S.check(TUT.data)) { TUT.doneT = S.last ? 0.01 : 1.1; if (!S.last) { SFX.ding(); rumble(60, 0.2, 0.3); } }
+  tutRender();
+}
 // ================= LOOP =================
 let last = performance.now();
 const FPSW = { t: 0, n: 0, warm: 6 };
@@ -64224,6 +64291,7 @@ function boot(data) {
   const sv = TEST ? null : loadSave();
   if (sv) { $('go').textContent = 'Continue'; $('newg').style.display = 'inline-block'; }
   if (!(data && data.inv) && sv) applySave(sv);
+  if (!sv && !(data && data.inv) && !TEST) { state.tut = 0; state.tutDone = false; }
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   buildDepths();fitKit();Thorn.init();
   for(const t of trees)if(river20(t.x,t.z)>.1&&t.y<river20(t.x,t.z)+.14){
@@ -64240,7 +64308,7 @@ function boot(data) {
   if(!(data && data.inv))recover30(sv);
   updateSky(); camFocus.copy(P.pos); camFocus.y += 0.8; refreshUI(); applySettings(); reveal();
   $('load').textContent = 'Wayfarer 27.2 · Tidal Waters • Open Map to choose a journey.'; document.body.classList.remove('loading');
-  if (TEST) { $('intro').style.display = 'none'; document.body.classList.remove('title'); window.__g = {castSpell,releaseCharge,cancelCharge,hData,hTex,renderer,scene,nextSpell,MAGIC,SPELLS,Thorn,world23,WX,U,snow22,mountNow,footFX,surf,action20,sites20,pack20,river20,channel20,WX,setWeather,FAUNA, sea19,west19,south19,CHOP,tide19,water,stream19,prints,EXP,H,pollPad,right,aimPip,viewLead,press,stickFace,lockMark,marches,unsealed,marchesTick,rings16,progress,gateTravel,valeAction,doInteract,forgeFoe,depths,fitKit,bladePower,renderInv15:renderInv,equip,villageShop,livingVale,undergroundNow:()=>underground,getH,collide,renderer, horse, scene, knight, saveGame, killEnemy, renderInv, TRADES, FAUNA_POOL, openTalk, closeTalk, TALK, talkSkip, QUEST, openInv, closeInv, navMove, navActivate, NAV, onScreen, settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, closeMenu, drawMap, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; document.body.classList.remove('title'); window.__g = {tutStart,TUT,TSTEPS,useWhistle,killEnemy,openTalk,closeTalk,VILLAGERS,castSpell,releaseCharge,cancelCharge,hData,hTex,renderer,scene,nextSpell,MAGIC,SPELLS,Thorn,world23,WX,U,snow22,mountNow,footFX,surf,action20,sites20,pack20,river20,channel20,WX,setWeather,FAUNA, sea19,west19,south19,CHOP,tide19,water,stream19,prints,EXP,H,pollPad,right,aimPip,viewLead,press,stickFace,lockMark,marches,unsealed,marchesTick,rings16,progress,gateTravel,valeAction,doInteract,forgeFoe,depths,fitKit,bladePower,renderInv15:renderInv,equip,villageShop,livingVale,undergroundNow:()=>underground,getH,collide,renderer, horse, scene, knight, saveGame, killEnemy, renderInv, TRADES, FAUNA_POOL, openTalk, closeTalk, TALK, talkSkip, QUEST, openInv, closeInv, navMove, navActivate, NAV, onScreen, settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, closeMenu, drawMap, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));
