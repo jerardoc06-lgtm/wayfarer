@@ -189,6 +189,8 @@ body:has(#tut:not([hidden])) #toast{top:auto!important;bottom:calc(120px + var(-
 @keyframes wheelIn{from{transform:scale(.7);opacity:0}}
 #wheel b{position:absolute;width:52px;height:52px;margin:-26px;border-radius:50%;display:grid;place-items:center;background:var(--ui-medal) center/100% no-repeat;transition:transform .12s,filter .12s}
 #wheel b img{width:28px;height:28px;image-rendering:pixelated}
+#wheel b.lock img{filter:grayscale(1) brightness(.4)}#wheel b.lock{opacity:.6}
+body.nomagic #mag,body.nomagic #magSw,body.nomagic #spellHud{display:none!important}
 #wheel b.on{transform:scale(1.22);filter:brightness(1.3) drop-shadow(0 0 8px #ffd78a)}
 #wheel span{position:absolute;left:0;right:0;top:50%;margin-top:-8px;text-align:center;font:600 12px var(--serif,Georgia);color:#f3d9a0;text-shadow:0 1px 0 #000}
 /* with a controller the touch buttons are gone, so prompts sit just above the hotbar */
@@ -57366,6 +57368,7 @@ function nearInteract() {   // the closest thing the use button would act on
   for (const c of CHESTS) if (!c.open && c.g.visible && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) < 1.9) return c.relic === 'heart' && !state.bossDown ? { kind: 'sealed', c } : { kind: 'chest', c };
   const qs = QUEST.get('sails'); if (qs.st === 1 && Math.hypot(1 - P.pos.x, -40.6 - P.pos.z) < 2.6) return { kind: 'sails' };
   const qt = QUEST.get('toll'); if (qt.st === 2 && Math.hypot(roadX(-21) - P.pos.x, -19 - P.pos.z) < 4) return { kind: 'toll' };
+  const sh = shrineNear(); if (sh) return sh;
   return P.dead?null:Thorn.near();
 }
 function doInteract(it) {
@@ -58614,15 +58617,15 @@ const UIA = window.UIA || { ICON: {} };
   const up = e => { if (MAGIC.ch && MAGIC.ch.src === 'touch') { if (e.type === 'pointercancel') cancelCharge(); else releaseCharge(); } else if (e.type === 'pointerup' && SPELLS[spellIdx()].k !== 'fire') castSpell(spellIdx(), 'touch'); };
   mag.addEventListener('pointerup', up); mag.addEventListener('pointercancel', up);
   // the little rune beside it: tap for the next spell, or hold and slide around the wheel
-  const show = () => { open = true; const r = sw.getBoundingClientRect(); cx = clamp(r.left + r.width / 2, 100, innerWidth - 100); cy = clamp(r.top - 80, 100, innerHeight - 100);
+  const show = () => { if (!knowsAny()) { toast('You know no magic yet'); return; } open = true; const r = sw.getBoundingClientRect(); cx = clamp(r.left + r.width / 2, 100, innerWidth - 100); cy = clamp(r.top - 80, 100, innerHeight - 100);
     wheel.style.left = cx + 'px'; wheel.style.top = cy + 'px'; pick = spellIdx();
-    wheel.innerHTML = SPELLS.map((S, i) => { const a = -Math.PI / 2 + i / SPELLS.length * TAU; return `<b data-i="${i}" class="${i === pick ? 'on' : ''}" style="left:${95 + Math.cos(a) * 66}px;top:${95 + Math.sin(a) * 66}px"><img src="${UIA.ICON[S.icon]}" alt=""></b>`; }).join('') + `<span>${SPELLS[pick].name}</span>`;
+    wheel.innerHTML = SPELLS.map((S, i) => { const a = -Math.PI / 2 + i / SPELLS.length * TAU; return `<b data-i="${i}" class="${i === pick ? 'on' : ''}${knows(i) ? '' : ' lock'}" style="left:${95 + Math.cos(a) * 66}px;top:${95 + Math.sin(a) * 66}px"><img src="${UIA.ICON[S.icon]}" alt=""></b>`; }).join('') + `<span>${SPELLS[pick].name}</span>`;
     wheel.hidden = false; rumble(30, 0.2, 0.2); };
   const choose = (x, y) => { const dx = x - cx, dy = y - cy; if (Math.hypot(dx, dy) < 30) return; moved = true; let a = Math.atan2(dy, dx) + Math.PI / 2; a = ((a % TAU) + TAU) % TAU; const i = Math.round(a / TAU * SPELLS.length) % SPELLS.length;
-    if (i !== pick) { pick = i; wheel.querySelectorAll('b').forEach(b => b.classList.toggle('on', +b.dataset.i === i)); wheel.querySelector('span').textContent = SPELLS[i].name; SFX.click(); } };
+    if (i !== pick) { pick = i; wheel.querySelectorAll('b').forEach(b => b.classList.toggle('on', +b.dataset.i === i)); wheel.querySelector('span').textContent = knows(i) ? SPELLS[i].name : 'Not yet learned'; SFX.click(); } };
   sw.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); sw.setPointerCapture(e.pointerId); moved = false; show(); });
   sw.addEventListener('pointermove', e => { if (open) choose(e.clientX, e.clientY); });
-  const end = () => { if (!open) return; wheel.hidden = true; open = false; if (moved && pick !== spellIdx()) { state.spell = pick; nextSpell(0); } else if (!moved) nextSpell(1); };
+  const end = () => { if (!open) return; wheel.hidden = true; open = false; if (moved && pick !== spellIdx()) { if (knows(pick)) { state.spell = pick; nextSpell(0); } else toast('Not yet learned'); } else if (!moved) nextSpell(1); };
   sw.addEventListener('pointerup', end); sw.addEventListener('pointercancel', end); }
 
 for (const [id, k, lab] of [['mag', 'spFire', 'Cast spell'], ['crT', 'craft', 'Craft'], ['run', 'run', 'Run'], ['roll', 'roll', 'Roll'], ['blk', 'block', 'Block']]) { const b = $(id); b.setAttribute('aria-label', lab); b.title = lab; b.innerHTML = `<img src="${UIA.ICON[k]}" alt="">` + (id === 'mag' ? '<i class="cdr"></i>' : ''); }
@@ -59302,11 +59305,12 @@ const magM = { core: new THREE.MeshBasicMaterial({ color: 0xfff2b0 }), fire: new
   water: new THREE.MeshBasicMaterial({ color: 0x5fb4ea }), foam: new THREE.MeshBasicMaterial({ color: 0xe6f6ff }), wind: new THREE.MeshBasicMaterial({ color: 0xe9f7ee }), rock: toon('#b3a48c'), rockD: toon('#8f806b'), ember: new THREE.MeshBasicMaterial({ color: 0xff9a3a }) };
 const SPH8 = new THREE.SphereGeometry(1, 10, 8), RING = new THREE.TorusGeometry(1, 0.07, 4, 24).rotateX(Math.PI / 2), SPIKE = new THREE.ConeGeometry(0.5, 1.7, 5).translate(0, 0.85, 0), SHARD = new THREE.ConeGeometry(0.22, 0.9, 5).translate(0, 0.45, 0), MOUND = new THREE.SphereGeometry(0.75, 8, 5, 0, TAU, 0, Math.PI / 2);
 function magMesh(g, m, sc = 1) { const o = new THREE.Mesh(g, m); o.scale.setScalar(sc); o.castShadow = false; scene.add(o); return o; }
-function nextSpell(d = 1) { state.spell = (spellIdx() + d + SPELLS.length) % SPELLS.length; const S = SPELLS[spellIdx()]; toast(`${S.name} ready`); SFX.click(); magicUI(true); }
+function nextSpell(d = 1) { if (!knowsAny()) { toast('You know no magic yet'); return; } let ni = spellIdx(); if (d) { for (let n = 0; n < SPELLS.length; n++) { ni = (ni + d + SPELLS.length) % SPELLS.length; if (knows(ni)) break; } } state.spell = ni; const S = SPELLS[spellIdx()]; toast(`${S.name} ready`); SFX.click(); magicUI(true); }
 function canCast(S, idx, quiet) { if (!started || paused || P.dead || P.cast || MAGIC.ch || P.roll > 0 || P.down > 0 || P.sleeping || P.mountAnim) return false;
   if (MAGIC.cd[idx] > 0) { if (!quiet) floatText(P.pos.clone().setY(P.pos.y + 2.2), S.name + ' recovering', '#c9d6e8'); return false; }
   if (P.swim && S.k !== 'water') { if (!quiet) floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Only water answers in the deep', '#bfe7ff'); return false; } return true; }
 function castSpell(idx = spellIdx(), src = 'key') {
+  if (!knows(idx)) { if (started && !paused && !P.dead) floatText(P.pos.clone().setY(P.pos.y + 2.2), knowsAny() ? 'Not yet learned' : 'You know no magic yet', '#c9d6e8'); return; }
   const S = SPELLS[idx]; if (S.k === 'fire') { beginCharge(idx, src); return; } if (!started || paused || P.dead || P.cast || P.roll > 0 || P.down > 0 || P.sleeping || P.mountAnim) return;
   if (MAGIC.cd[idx] > 0) { floatText(P.pos.clone().setY(P.pos.y + 2.2), S.name + ' recovering', '#c9d6e8'); return; }
   if (P.swim && S.k !== 'water') { floatText(P.pos.clone().setY(P.pos.y + 2.2), 'Only water answers in the deep', '#bfe7ff'); return; }
@@ -59413,6 +59417,7 @@ function explodeFireball(p, k) {
   for (let a = 0; a < TAU; a += 0.5) grassPush(p.x + Math.cos(a) * R * 0.5, p.z + Math.sin(a) * R * 0.5, R * 0.6, Math.cos(a) * 8, Math.sin(a) * 8, 0.05, 1.4);
   shake = Math.max(shake, 0.14 + 0.22 * k); rumble(120 + 160 * k, 0.5 + 0.4 * k, 0.4); SFX.spell('boom', p);
   // the world remembers: a scorch mark, burnt grass, and flames that linger
+  if (!BRAMBLE.done && Math.hypot(p.x - BRAMBLE.x, p.z - BRAMBLE.z) < BRAMBLE.r + R * 0.8 + 0.4) burnBramble();
   const onWater = getH(p.x, p.z) < -0.05;
   if (onWater) { for (let i = 0; i < 24; i++) parts.emit(p.x + (Math.random() - 0.5) * R, 0.1, p.z + (Math.random() - 0.5) * R, 0, 1.5 + Math.random() * 2, 0, 1.4, [0.85, 0.88, 0.9], 1.8, 1, 1); addRipple(p.x, p.z, 1.5 + k); return; }
   addDecal('scorch', p.x, p.z, R * 0.85, 75 + 45 * k);
@@ -63033,6 +63038,7 @@ function collide(pos, r, skipSmall) {
     const d = Math.hypot(dx, dz); if(d<.0001){pos.x=c.x+rr;continue;} if (d < rr) { pos.x = c.x + dx / d * rr; pos.z = c.z + dz / d * rr; }
   }
   if(Math.abs(pos.z-167)<.4+r)for(const a of marches)if(Math.abs(pos.x-a.x)<2.2&&!unsealed(a))pos.z=167+(pos.z>=167?1:-1)*(.4+r);
+  brambleCollide(pos, r);
   resolveWalls(pos,r);
   pos.x = clamp(pos.x, -502, 502); pos.z = clamp(pos.z, -502, 502);
 }
@@ -63651,7 +63657,7 @@ function update(dt) {
   trees.forEach((t, k) => { if (t.shake > 0) { t.shake -= dt; placeTree(t, k); } if (!t.alive) { t.resp -= dt; if (t.resp <= 0 && P.pos.distanceTo(new V3(t.x, t.y, t.z)) > 6) { t.alive = true; t.hp = 4; placeTree(t, k); } } });
   rocks.forEach(r => { if (r.shake > 0) { r.shake -= dt; placeRock(r); } if (!r.alive) { r.resp -= dt; if (r.resp <= 0 && Math.hypot(P.pos.x - r.x, P.pos.z - r.z) > 6) { r.alive = true; r.hp = r.maxhp; placeRock(r); } } });
   updateFalls(dt);
-  livingVale(dt);Thorn.update(dt);updateEnemies(dt); updateArrows(dt); updateMagic(dt); updateTutorial(dt); updateBoss(dt);
+  livingVale(dt);Thorn.update(dt);updateEnemies(dt); updateArrows(dt); updateMagic(dt); updateTutorial(dt); updateShrine(dt); updateBoss(dt);
   // Defer contacts until both skeletons have their final pose.
   if(!underground){
    if(boot22>=0&&!P.swim&&!P.mountAnim&&!state.mounted&&!P.dead&&P.roll<=0){
@@ -64190,7 +64196,7 @@ function invDetail() {
 function openInv() { if (!started || photo || editLayout) return; if (paused) closeMenu(); if ($('craft').style.display === 'block') toggleCraft(); document.dispatchEvent(new Event('wayfarer-release')); invOpen = true; paused = true; document.body.classList.add('paused'); $('inv').style.display = 'block'; renderInv(); SFX.click(); navShow(null); NAV.dir = 'u'; NAV.t = 0.5; }
 function closeInv() { invOpen = false; paused = false; document.body.classList.remove('paused'); $('inv').style.display = 'none'; last = performance.now(); navShow(null); }
 $('invX').onclick = closeInv; $('bagB').onclick = () => invOpen ? closeInv() : openInv(); $('mBag').onclick = () => { closeMenu(); openInv(); };
-$('mTut').onclick = () => { closeMenu(); tutStart(0); };
+$('mTut').onclick = () => { closeMenu(); state.bramble = 0; setBramble(true); tutStart(0); };
 $('tutSkip').onclick = e => { e.stopPropagation(); tutEnd(true); };
 $('stat').addEventListener('pointerdown', e => { if (started && !paused) { e.stopPropagation(); openInv(); } });
 addEventListener('keydown', e => { if (!started) return; if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); invOpen ? closeInv() : openInv(); } else if (invOpen && e.code === 'Escape') { e.stopImmediatePropagation(); closeInv(); } }, true);
@@ -64229,6 +64235,81 @@ function navPad(gp, b, e) {
   if (e(0)) navActivate();
 }
 
+// ================= THE EMBER SHRINE & THE BRAMBLE KNOT =================
+// New journeys start with no magic: fire is earned at the shrine, used to burn the thorn ring, and the rune stone inside teaches the rest.
+// Older saves (state.runes undefined) keep every spell.
+const knows = i => state.runes == null || !!(state.runes & (1 << i));
+const knowsAny = () => state.runes == null || state.runes > 0;
+const SHRINE = { x: 12, z: -20, runeM: null, flame: null, lit: 0, t: 0 };
+const BRAMBLE = { x: 13.3, z: -12, r: 2.3, g: null, burn: -1, done: false, vineM: null, leafM: null, stone: null, glyphs: [] };
+{ const at = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; return m; };
+  // --- shrine: a stepped plinth, a leaning standing stone with a flame rune, and an ember bowl
+  const st = toon('#9a9284'), stD = toon('#625c52'), moss = toon('#4f6a32'), rune = new THREE.MeshBasicMaterial({ color: '#ff8a2a' }); SHRINE.runeM = rune;
+  const g = new THREE.Group(), y0 = getH(SHRINE.x, SHRINE.z);
+  g.add(at(new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 2.4), stD), 0, -0.35, 0), at(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.32, 1.7), st), 0, 0.4, 0));
+  for (const [x, z, r] of [[-0.9, 0.95, 0.4], [1.0, -0.6, 0.3], [-1.05, -0.7, 0.34]]) g.add(at(new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), moss), x, 0.28, z));
+  const pillar = at(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 2.5, 6), st), 0, 1.8, -0.25); pillar.rotation.set(-0.05, 0.52, 0.04); g.add(pillar);
+  g.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.45, 6), st), 0.04, 3.27, -0.34));
+  // the flame rune, cut into the face that looks at the road
+  const glyph = [[0, 0.5, 0.07, 0.3], [-0.12, 0.28, 0.07, 0.22], [0.12, 0.3, 0.07, 0.18], [0, 0.1, 0.3, 0.07], [0, 0.72, 0.05, 0.14]];
+  for (const [x, y, w, h] of glyph) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.04), rune); m.position.set(x, 1.3 + y, 0.17); g.add(m); const m2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, h, w), rune); m2.position.set(0.36 + 0.06 * (0.5 - y), 1.3 + y, -0.25 + x); g.add(m2); }
+  const bowl = at(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.2, 0.22, 7), stD), 0, 0.67, 0.6); g.add(bowl);
+  g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 7), toon('#2a1c14')), 0, 0.77, 0.6));
+  const fl = new THREE.Group(); fl.add(new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.55, 6), mats.flameB)); const fc = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.32, 6), mats.flameC); fc.position.y = -0.08; fl.add(fc);
+  fl.position.set(0, 1.05, 0.6); fl.visible = false; g.add(fl); SHRINE.flame = fl;
+  g.position.set(SHRINE.x, y0, SHRINE.z); g.rotation.y = -Math.PI / 2; scene.add(g);
+  // --- the bramble knot: a ring of thorned, curling vines around a little rune stone
+  let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const vine = [], leaf = []; BRAMBLE.y0 = getH(BRAMBLE.x, BRAMBLE.z);
+  for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + r() * 0.2, rr = BRAMBLE.r + (r() - 0.5) * 0.5, cx = BRAMBLE.x + Math.cos(a) * rr, cz = BRAMBLE.z + Math.sin(a) * rr, cy = getH(cx, cz) - BRAMBLE.y0;
+    for (let k = 0; k < 5; k++) { const R = 0.35 + r() * 0.45, t = new THREE.TorusGeometry(R, 0.045, 3, 9, Math.PI * (0.8 + r() * 0.7));
+      t.rotateX(r() * 0.8 - 0.4).rotateY(r() * TAU).rotateZ(r() * 0.6); t.translate(cx + (r() - 0.5) * 0.6, cy + R * 0.55 + r() * 0.3, cz + (r() - 0.5) * 0.6); vine.push(prep(t));
+      for (let q = 0; q < 3; q++) { const c = new THREE.ConeGeometry(0.035, 0.16, 3); c.rotateZ(r() * TAU).rotateX(r() * TAU); c.translate(cx + (r() - 0.5) * 1.1, cy + 0.2 + r() * 0.9, cz + (r() - 0.5) * 1.1); vine.push(prep(c)); } }
+    for (let k = 0; k < 6; k++) { const l = new THREE.OctahedronGeometry(0.17, 0); l.scale(1, 0.35, 1.6).rotateY(r() * TAU).rotateX(r() - 0.5); l.translate(cx + (r() - 0.5) * 0.9, cy + 0.2 + r() * 0.8, cz + (r() - 0.5) * 0.9); leaf.push(prep(l)); } }
+  BRAMBLE.vineM = toon('#6e4c2f'); BRAMBLE.leafM = toon('#4a7430');
+  const bg = new THREE.Group(); for (const [geos, m] of [[vine, BRAMBLE.vineM], [leaf, BRAMBLE.leafM]]) { const mesh = new THREE.Mesh(mergeGeometries(geos), m); mesh.castShadow = true; mesh.receiveShadow = true; bg.add(mesh); }
+  bg.position.y = BRAMBLE.y0 = getH(BRAMBLE.x, BRAMBLE.z); scene.add(bg); BRAMBLE.g = bg;
+  // the rune stone in the middle: water, earth and wind
+  const sg = new THREE.Group(), sy = getH(BRAMBLE.x, BRAMBLE.z); sg.add(at(new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0).scale(1.2, 0.55, 0.9), st), 0, 0.2, 0));
+  [['#5ab4ff', -0.32], ['#b98a4a', 0], ['#dff2ee', 0.32]].forEach(([c, x]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.05, 0.13), new THREE.MeshBasicMaterial({ color: c })); m.position.set(x, 0.47, 0); m.rotation.y = 0.785; sg.add(m); BRAMBLE.glyphs.push(m); });
+  sg.position.set(BRAMBLE.x, sy, BRAMBLE.z); scene.add(sg); BRAMBLE.stone = sg;
+}
+function setBramble(alive) { BRAMBLE.done = !alive; BRAMBLE.burn = -1; BRAMBLE.g.visible = alive; BRAMBLE.g.scale.set(1, 1, 1); BRAMBLE.vineM.color.set('#6e4c2f'); BRAMBLE.leafM.color.set('#4a7430'); }
+function burnBramble() { if (BRAMBLE.done || BRAMBLE.burn >= 0) return; BRAMBLE.burn = 0;
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; addFire(BRAMBLE.x + Math.cos(a) * BRAMBLE.r, BRAMBLE.z + Math.sin(a) * BRAMBLE.r, 5 + Math.random() * 2, 1.1); }
+  SFX.spell('fireMax', new V3(BRAMBLE.x, BRAMBLE.y0, BRAMBLE.z)); floatText(new V3(BRAMBLE.x, BRAMBLE.y0 + 2.4, BRAMBLE.z), 'The thorns catch!', '#ffb347'); }
+function brambleCollide(pos, r) {
+  if (!BRAMBLE.done) { const dx = pos.x - BRAMBLE.x, dz = pos.z - BRAMBLE.z, d = Math.hypot(dx, dz), R = BRAMBLE.r + 0.55 + r; if (d < R && d > 0.001) { pos.x = BRAMBLE.x + dx / d * R; pos.z = BRAMBLE.z + dz / d * R; } }
+  const dx = pos.x - SHRINE.x, dz = pos.z - SHRINE.z, d = Math.hypot(dx, dz), R = 1.25 + r; if (d < R && d > 0.001) { pos.x = SHRINE.x + dx / d * R; pos.z = SHRINE.z + dz / d * R; }
+}
+function banner(title, note) { $('discovery').textContent = title; $('discoveryNote').textContent = note; $('discoveryBox').hidden = false; discoveryTime = 4.5; }
+function useShrine() { const first = !knows(0); if (state.runes != null) state.runes |= 1; state.spell = 0; SHRINE.lit = 1; TUT.flags.shrine = 1;
+  for (let i = 0; i < 40; i++) { const a = Math.random() * TAU; parts.emit(SHRINE.x + Math.cos(a) * 0.3, getH(SHRINE.x, SHRINE.z) + 1.2, SHRINE.z + Math.sin(a) * 0.3, Math.cos(a) * 1.5, 1 + Math.random() * 2.5, Math.sin(a) * 1.5, 0.6 + Math.random() * 0.6, i % 2 ? [1, 0.6, 0.2] : [1, 0.9, 0.5], 0.9, 1, 1); }
+  state.hp = Math.min(100, state.hp + 25); SFX.spell('fireMax', P.pos); rumble(220, 0.5, 0.5); refreshUI(); magicUI(true);
+  if (first) banner('Ember Shrine', 'Fire answers your call · Fireball learned'); else toast('The ember shrine warms you'); if (!TEST) saveGame(); }
+function readRunes() { TUT.flags.runes = 1; const had = state.runes == null || (state.runes & 14) === 14; if (state.runes != null) state.runes |= 15;
+  for (const m of BRAMBLE.glyphs) for (let i = 0; i < 10; i++) parts.emit(BRAMBLE.x + m.position.x, BRAMBLE.y0 + 0.6, BRAMBLE.z, (Math.random() - 0.5), 1.5 + Math.random() * 2, (Math.random() - 0.5), 0.8, m.material.color.toArray(), 0.8, 1, 1);
+  SFX.ding(); rumble(160, 0.4, 0.4); magicUI(true);
+  if (had) toast('The runes hum, old friends now'); else banner('Rune Stone', 'Tidal Surge, Stonebreak and Gale learned'); if (!TEST) saveGame(); }
+function shrineNear() { if (state.mounted || P.dead) return null;
+  if (Math.hypot(SHRINE.x - P.pos.x, SHRINE.z - P.pos.z) < 2.7) return { kind: 'vale', label: 'Ember Shrine', run: useShrine };
+  if (BRAMBLE.done && Math.hypot(BRAMBLE.x - P.pos.x, BRAMBLE.z - P.pos.z) < 2) return { kind: 'vale', label: 'Rune stone', run: readRunes };
+  return null; }
+let noMagicK = null;
+function updateShrine(dt) {
+  SHRINE.t += dt; const lit = SHRINE.lit || knows(0) && state.runes != null;
+  SHRINE.runeM.color.setRGB(1, 0.42 + 0.18 * Math.sin(SHRINE.t * 2.2), 0.12).multiplyScalar(lit ? 1 : 0.55 + 0.25 * Math.sin(SHRINE.t * 3));
+  SHRINE.flame.visible = !!lit; if (lit) { const f = SHRINE.flame; f.scale.set(1 + 0.12 * Math.sin(SHRINE.t * 17), 1 + 0.2 * Math.sin(SHRINE.t * 11.3), 1); if (Math.random() < dt * 6) parts.emit(SHRINE.x + 0.6 * -1, getH(SHRINE.x, SHRINE.z) + 1.35, SHRINE.z, (Math.random() - 0.5) * 0.3, 1 + Math.random(), (Math.random() - 0.5) * 0.3, 0.7, [1, 0.6, 0.2], 0.5, 1, 1); }
+  for (const [i, m] of BRAMBLE.glyphs.entries()) m.position.y = 0.47 + 0.03 * Math.sin(SHRINE.t * 2 + i);
+  if (state.bramble && !BRAMBLE.done && BRAMBLE.burn < 0) setBramble(false);
+  if (BRAMBLE.burn >= 0) { BRAMBLE.burn += dt; const t = Math.min(1, BRAMBLE.burn / 2.4);
+    BRAMBLE.vineM.color.set('#6e4c2f').lerp(_brC.set('#140d09'), Math.min(1, t * 1.6)); BRAMBLE.leafM.color.set('#4a7430').lerp(_brC.set('#2a1a10'), Math.min(1, t * 2));
+    BRAMBLE.g.scale.set(1 + t * 0.05, 1 - t * 0.92, 1 + t * 0.05);
+    if (Math.random() < dt * 30) { const a = Math.random() * TAU; parts.emit(BRAMBLE.x + Math.cos(a) * BRAMBLE.r, BRAMBLE.y0 + 0.3 + Math.random() * (1 - t), BRAMBLE.z + Math.sin(a) * BRAMBLE.r, (Math.random() - 0.5) * 0.6, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 0.6, 0.6 + Math.random() * 0.5, Math.random() < 0.6 ? [1, 0.55, 0.15] : [0.25, 0.22, 0.2], 0.9, 1, 1); }
+    if (t >= 1) { setBramble(false); state.bramble = 1; addDecal('scorch', BRAMBLE.x, BRAMBLE.z, BRAMBLE.r + 0.5, 120); if (!TEST) saveGame(); } }
+  const nm = !knowsAny(); if (nm !== noMagicK) { noMagicK = nm; document.body.classList.toggle('nomagic', nm); }
+}
+const _brC = new THREE.Color();
 // ================= FIRST LIGHT: the guided opening =================
 // Teaches by doing, one small goal at a time. New journeys start it; Menu → "Replay first steps" runs it again.
 const TUT = { el: null, t: 0, data: {}, flags: {}, doneT: 0, foes: [] };
@@ -64254,8 +64335,12 @@ const TSTEPS = [
   { title: 'Trouble on the road', hint: { key: 'Space or click to swing (hold to spin). K or right-click to roll away.', touch: 'Big button to swing, hold it to spin. Roll to dodge.', pad: 'A to swing, hold it to spin. B to roll.' },
     begin: () => { TUT.foes = []; const p = state.mounted ? HS.pos : P.pos, f = fwd(state.mounted ? HS.face : P.face); for (let i = 0; i < 2; i++) { const x = p.x + f.x * 7 + (i - 0.5) * 2.5, z = p.z + f.z * 7 + (i - 0.5) * 1.5; const e = buildSlime(); setupEnemy(e, x, getH(x, z), z); TUT.foes.push(e); } },
     target: () => { const e = TUT.foes.find(e => !e.dead); return e ? [e.pos.x, e.pos.z, 'Slime'] : null; }, check: () => TUT.foes.every(e => e.dead || e.dying || !enemies.includes(e)) },
-  { title: 'Call on fire', hint: { key: 'Hold R to grow a fireball. Point with the mouse to aim, release to throw.', touch: 'Hold the flame button to grow a fireball, drag to aim, let go to throw.', pad: 'Hold RT to grow a fireball, aim with the right stick, release to throw.' },
-    begin: () => { state.spell = 0; TUT.flags.fire = 0; if (typeof magicUI === 'function') magicUI(true); }, check: () => TUT.flags.fire > 0 },
+  { title: 'A shrine by the road', hint: { key: 'Follow the compass back toward camp. Press E to get down, then E at the shrine.', touch: 'Follow the compass back toward camp. Get down, then tap Open at the shrine.', pad: 'Follow the compass back toward camp. Get down, then press X at the shrine.' },
+    begin: () => { TUT.flags.shrine = 0; }, target: () => [SHRINE.x, SHRINE.z, 'Ember Shrine'], check: () => TUT.flags.shrine && knows(0) },
+  { title: 'Burn the brambles', hint: { key: 'Hold R to grow a fireball, point at the thorns with the mouse, release to throw.', touch: 'Hold the flame button to grow a fireball, drag to aim at the thorns, let go.', pad: 'Hold RT to grow a fireball, aim at the thorns with the right stick, release.' },
+    begin: () => { state.spell = 0; magicUI(true); }, target: () => [BRAMBLE.x, BRAMBLE.z, 'Brambles'], check: () => BRAMBLE.done },
+  { title: 'Read the rune stone', hint: { key: 'Walk in and press E at the stone.', touch: 'Walk in and tap Open at the stone.', pad: 'Walk in and press X at the stone.' },
+    begin: () => { TUT.flags.runes = 0; }, target: () => [BRAMBLE.x, BRAMBLE.z, 'Rune stone'], check: () => TUT.flags.runes },
   { title: 'The other elements', hint: { key: 'Press G to switch to water, earth or wind, then R to cast.', touch: 'Tap the small rune beside the flame button to switch, then cast.', pad: 'D-pad down to switch spells, then RT to cast.' },
     begin: () => { TUT.flags.other = 0; }, check: () => TUT.flags.other > 0 },
   { title: 'The road is yours', hint: { key: 'Open the Map (Esc) to choose a journey, or simply wander.', touch: 'Open the Map from the menu to choose a journey, or simply wander.', pad: 'Press Start and open the Map to choose a journey, or simply wander.' },
@@ -64291,7 +64376,7 @@ function boot(data) {
   const sv = TEST ? null : loadSave();
   if (sv) { $('go').textContent = 'Continue'; $('newg').style.display = 'inline-block'; }
   if (!(data && data.inv) && sv) applySave(sv);
-  if (!sv && !(data && data.inv) && !TEST) { state.tut = 0; state.tutDone = false; }
+  if (!sv && !(data && data.inv) && !TEST) { state.tut = 0; state.tutDone = false; state.runes = 0; state.spell = 0; }
   else if (data && data.inv) { Object.assign(state, data); P.pos.set(data.px || 3, 0, data.pz || 5); P.kin = mkKin(P.pos.x, P.pos.z, P.face); if (state.swordLv > 1) recolorSword(); if (state.mounted) { state.mounted = false; HS.pos.copy(P.pos).add(new V3(1.5, 0, 0)); HS.kin = mkKin(HS.pos.x, HS.pos.z, HS.face); } }
   buildDepths();fitKit();Thorn.init();
   for(const t of trees)if(river20(t.x,t.z)>.1&&t.y<river20(t.x,t.z)+.14){
@@ -64308,7 +64393,7 @@ function boot(data) {
   if(!(data && data.inv))recover30(sv);
   updateSky(); camFocus.copy(P.pos); camFocus.y += 0.8; refreshUI(); applySettings(); reveal();
   $('load').textContent = 'Wayfarer 27.2 · Tidal Waters • Open Map to choose a journey.'; document.body.classList.remove('loading');
-  if (TEST) { $('intro').style.display = 'none'; document.body.classList.remove('title'); window.__g = {tutStart,TUT,TSTEPS,useWhistle,killEnemy,openTalk,closeTalk,VILLAGERS,castSpell,releaseCharge,cancelCharge,hData,hTex,renderer,scene,nextSpell,MAGIC,SPELLS,Thorn,world23,WX,U,snow22,mountNow,footFX,surf,action20,sites20,pack20,river20,channel20,WX,setWeather,FAUNA, sea19,west19,south19,CHOP,tide19,water,stream19,prints,EXP,H,pollPad,right,aimPip,viewLead,press,stickFace,lockMark,marches,unsealed,marchesTick,rings16,progress,gateTravel,valeAction,doInteract,forgeFoe,depths,fitKit,bladePower,renderInv15:renderInv,equip,villageShop,livingVale,undergroundNow:()=>underground,getH,collide,renderer, horse, scene, knight, saveGame, killEnemy, renderInv, TRADES, FAUNA_POOL, openTalk, closeTalk, TALK, talkSkip, QUEST, openInv, closeInv, navMove, navActivate, NAV, onScreen, settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, closeMenu, drawMap, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
+  if (TEST) { $('intro').style.display = 'none'; document.body.classList.remove('title'); window.__g = {SHRINE,BRAMBLE,useShrine,readRunes,burnBramble,knows,explodeFireball,getH,nearbySolids,roadX,tutStart,TUT,TSTEPS,useWhistle,killEnemy,openTalk,closeTalk,VILLAGERS,castSpell,releaseCharge,cancelCharge,hData,hTex,renderer,scene,nextSpell,MAGIC,SPELLS,Thorn,world23,WX,U,snow22,mountNow,footFX,surf,action20,sites20,pack20,river20,channel20,WX,setWeather,FAUNA, sea19,west19,south19,CHOP,tide19,water,stream19,prints,EXP,H,pollPad,right,aimPip,viewLead,press,stickFace,lockMark,marches,unsealed,marchesTick,rings16,progress,gateTravel,valeAction,doInteract,forgeFoe,depths,fitKit,bladePower,renderInv15:renderInv,equip,villageShop,livingVale,undergroundNow:()=>underground,getH,collide,renderer, horse, scene, knight, saveGame, killEnemy, renderInv, TRADES, FAUNA_POOL, openTalk, closeTalk, TALK, talkSkip, QUEST, openInv, closeInv, navMove, navActivate, NAV, onScreen, settings, applySettings, buzz, VILLAGERS, FAUNA, CAMPB, buildCamp, updateFauna, BOSS, ARROWS, buildArcher, buildBrute, buildWraith, setupEnemy, TS, CHESTS, interact, nearInteract, greenSites, RECIPES, canCraft, openMenu, lights, tryRest, sun, cam, SPECIES, hurtPlayer, CAPE, GSF, GSD, grassStep, trees, rocks, falls, state, P, HS, enemies, update, render, toggleMount, spawnEnemy, selectSlot, startAction, camFocus, setZoom: z => zoomI = z, U, keys, post, hurtEnemy, spawnFall, getGust: () => gust, placedObjs, breakPlaced, closeMenu, drawMap, makeTorch, makeFire, pollPad, SWINGS, doDodge, startSpin, mountNow, applySave, loadSave, PL, WX, setWeather, birds, schools, crabs, bflies, spawnFlock, spawnFlyover, spawnSchool, spawnCrab }; return; }
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.claude?.hot?.snapshot?.(() => ({ ...state, inv: { ...state.inv }, px: P.pos.x, pz: P.pos.z }));

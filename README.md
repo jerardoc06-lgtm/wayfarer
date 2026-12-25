@@ -102,7 +102,7 @@ Four spells, each with its own casting pose and effect. Cast with R, RT or the s
 - **Gale** (wind): a whirlwind that throws enemies outward, turns arrows back, flattens the grass, blows out small fires and carries you forward.
 
 ### First Light (guided opening)
-New journeys begin with a short guide that teaches each thing when you first need it: walking, chopping and mining, whistling for the horse and riding to Greenhollow, talking to Hedda, a slime fight, then fire and the other spells. It shows controls for touch, controller or keyboard, the compass points to each goal, and you can hide it at any time. Replay it from the Menu.
+New journeys begin with a short guide that teaches each thing when you first need it: walking, chopping and mining, whistling for the horse and riding to Greenhollow, talking to Hedda, a slime fight, then the Ember Shrine (where you learn Fireball), burning through a ring of brambles, and the rune stone inside that teaches Tidal Surge, Stonebreak and Gale. New journeys start with no magic; older saves keep every spell. It shows controls for touch, controller or keyboard, the compass points to each goal, and you can hide it at any time. Replay it from the Menu.
 
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
