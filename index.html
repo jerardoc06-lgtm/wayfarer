@@ -99,7 +99,9 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #craft>button{margin-top:10px;width:100%;background:#3a2e22;color:var(--ink)}
 </style>
 <div id="dlg" class="pn"><div id="dlgTop"><canvas id="dlgP" width="32" height="32"></canvas><div><div id="dlgN"></div><div id="dlgT"></div></div></div><div id="dlgC"></div></div>
-<div id="inv" class="pn"><div class="ih"><h2>Satchel</h2><button id="invCraft">Craft</button><button id="invX">Close</button></div><div id="invB"></div><div id="invD"></div></div>
+<div id="inv" class="pn mc"><div class="ih"><h2>Inventory</h2><span id="invGold"></span><button id="invCraft">Craft</button><button id="invX">Close</button></div>
+<div class="mcTop"><div class="mcEq" id="eqL"></div><div class="mcPrev"><canvas id="invPrev" width="80" height="112"></canvas><div id="invStats"></div></div><div class="mcEq" id="eqR"></div></div>
+<div class="mcLbl">Satchel</div><div id="invB"></div><div class="mcLbl">Hotbar</div><div id="invH"></div><div id="invD"></div></div>
 <div id="craft" class="pn"><h2>Camp crafting</h2><div id="rcs"></div><button id="craftX">Close</button></div>
 
 <style>
@@ -142,6 +144,53 @@ body{font:16px/1.3 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
 #tutStep{font:600 10px var(--serif,Georgia);letter-spacing:.18em;text-transform:uppercase;color:#c9a35e}
 #tut.min{width:auto;max-width:calc(100vw - 40px);padding:1px 14px 3px}#tut.min #tutHint,#tut.min #tutStep{display:none}#tut.min #tutTitle{font-size:13px}#tut.min #tutTitle:after{content:' ▾';color:#c9a35e;font-size:10px}#tut.min #tutSkip{display:none}
 body:has(#discoveryBox:not([hidden])) #tut{opacity:0;pointer-events:none}
+/* ===== Minecraft-style inventory: grey bevelled panel, sunken slots, equipment beside a live preview ===== */
+#inv.mc{background:#c6c6c6!important;border:0!important;border-image:none!important;border-radius:4px!important;box-shadow:0 0 0 2px #000,inset 3px 3px 0 #fff,inset -3px -3px 0 #555,0 10px 30px #000a!important;
+  color:#3f3f3f!important;padding:10px 10px 8px!important;width:min(392px,96vw)!important;max-height:92dvh!important;text-align:left!important;font-family:var(--pix),"Pixelify Sans",monospace}
+#inv.mc .ih{justify-content:flex-start!important;gap:8px;margin-bottom:6px!important}
+#inv.mc h2{font:600 15px var(--pix)!important;letter-spacing:0!important;text-transform:none!important;color:#3f3f3f!important;text-shadow:none!important;margin-right:auto!important}
+#inv.mc #invGold{display:flex;align-items:center;gap:3px;font:700 14px var(--pix);color:#3f3f3f}#inv.mc #invGold img{width:18px;height:18px;image-rendering:pixelated}
+#inv.mc #invX{position:static!important}
+#inv.mc button:not(.it){background:#8b8b8b!important;color:#fff!important;border:2px solid #000!important;box-shadow:inset 2px 2px 0 #c6c6c6,inset -2px -2px 0 #555!important;text-shadow:1px 1px 0 #3f3f3f;font:600 13px var(--pix)!important;min-height:30px!important;padding:0 10px!important;border-radius:0!important}
+#inv.mc #invX:before{color:#fff!important}
+#inv.mc .mcLbl{font:600 12px var(--pix);color:#3f3f3f;margin:8px 0 3px}
+#inv.mc .mcTop{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:start}
+#inv.mc .mcEq{display:grid;gap:2px}
+#inv.mc .mcPrev{background:#000;box-shadow:inset 2px 2px 0 #373737,inset -2px -2px 0 #fff;padding:2px;display:flex;flex-direction:column;align-items:center;min-height:100%;box-sizing:border-box}
+#inv.mc #invPrev{width:100%;max-width:160px;aspect-ratio:80/112;height:auto;image-rendering:pixelated;touch-action:none;cursor:grab;background:radial-gradient(#3a3a46,#121218 70%)}
+#inv.mc #invStats{display:flex;gap:8px;justify-content:center;font:700 12px var(--pix);color:#fff;padding:2px 0 1px;text-shadow:1px 1px 0 #3f3f3f}
+#inv.mc .mcGrid{display:grid;grid-template-columns:repeat(9,1fr);gap:2px}
+#inv.mc #invH{padding-top:2px}
+#inv.mc .it{aspect-ratio:1;height:auto!important;min-width:0;background:#8b8b8b!important;border:0!important;border-radius:0!important;box-shadow:inset 2px 2px 0 #373737,inset -2px -2px 0 #fff!important;transition:none;padding:0}
+#inv.mc .mcEq .it{width:38px}
+#inv.mc .it img{width:72%!important;height:72%!important;filter:drop-shadow(1px 1px 0 #0006)}
+#inv.mc .it b{font:700 13px var(--pix)!important;color:#fff!important;text-shadow:2px 2px 0 #3f3f3f!important;right:2px!important;bottom:0!important}
+#inv.mc .it .hn{position:absolute;left:3px;top:1px;font:600 9px var(--pix);color:#373737;font-style:normal}
+#inv.mc .it:hover,#inv.mc .it.sel{background:#a8a8a8!important}
+#inv.mc .it.held{box-shadow:inset 0 0 0 2px #fff,inset 2px 2px 0 #373737!important;background:#9d9d9d!important}#inv.mc .it.held:after{display:none}
+#inv.mc .it.none{opacity:.5!important}
+#inv.mc .it.slot{display:block;pointer-events:none}
+#inv.mc .it.worn{background:#93a0b4!important}
+#inv.mc .it.r-legendary{box-shadow:inset 2px 2px 0 #373737,inset -2px -2px 0 #fff,inset 0 0 0 3px #e0a42a88!important}
+#inv.mc .it.r-relic{box-shadow:inset 2px 2px 0 #373737,inset -2px -2px 0 #fff,inset 0 0 0 3px #b05ae088!important}
+#inv.mc .it.r-rare{box-shadow:inset 2px 2px 0 #373737,inset -2px -2px 0 #fff,inset 0 0 0 3px #3a8ae088!important}
+#inv.mc .it.relicsum img{opacity:.75}
+#inv.mc .it.gpf{outline:3px solid #fff!important;outline-offset:-3px!important;animation:none!important;transform:none!important;filter:brightness(1.15)!important}
+#inv.mc #invD{margin-top:8px!important;background:#100010f2!important;border:2px solid #2d0a6b!important;border-image:none!important;outline:2px solid #100010;box-shadow:none!important;color:#fff!important;font:13px/1.35 var(--pix)!important;padding:6px 8px!important;min-height:38px;text-shadow:1px 1px 0 #3f3f3f;text-align:left!important}
+body.paused:has(#inv.mc[style*=block]) #prompt{display:none!important}
+#inv.mc #invD b{color:#fff!important}#inv.mc #invD .dI{width:20px;height:20px;vertical-align:-4px;margin-right:4px;image-rendering:pixelated}
+#inv.mc #invD button{margin:6px 6px 0 0}#inv.mc #invD .eqpick{display:inline-flex;align-items:center;gap:4px}#inv.mc #invD .eqpick img{width:18px;height:18px;image-rendering:pixelated}
+#inv.mc h3{color:#3f3f3f!important;font:600 12px var(--pix)!important;letter-spacing:0!important;text-transform:none!important}#inv.mc h3:before,#inv.mc h3:after{display:none}
+#inv.mc #invB>div[style]{color:#3f3f3f!important}
+@media (max-width:400px){#inv.mc .mcEq .it{width:34px}#inv.mc{padding:8px 7px 7px!important}}
+@media (orientation:landscape) and (max-height:500px){
+  #inv.mc[style*=block]{display:grid!important;grid-template-columns:minmax(190px,36%) 1fr;column-gap:10px;width:min(760px,96vw)!important;align-content:start}
+  #inv.mc .ih{grid-column:1/3}#inv.mc .mcTop{grid-column:1;grid-row:2/7}#inv.mc>:not(.ih):not(.mcTop){grid-column:2}
+  #inv.mc #invPrev{max-width:110px}#inv.mc .mcLbl{margin-top:2px}#inv.mc .mcEq .it{width:32px}
+  #inv.mc .mcPrev{min-height:0!important;align-self:start}#inv.mc #invD{position:static!important;margin:6px 0 0!important;min-height:0}
+  #inv.mc[style*=block]{width:min(640px,96vw)!important;grid-template-columns:minmax(180px,34%) 1fr}
+}
+
 /* quieter text: smaller, lighter boxes that get out of the way */
 .vbub{font:12px/1.2 var(--book)!important;max-width:min(170px,46vw)!important;padding:0 6px 1px!important;border-width:4px!important;border-image-width:4px!important;opacity:.93}
 #prompt{font-size:12px!important;padding:0 10px 1px!important;opacity:.9}
@@ -58360,6 +58409,7 @@ function render() {
     scene.overrideMaterial = maskK; cam.layers.set(3); renderer.render(scene, cam);
     scene.overrideMaterial = null; renderer.autoClear = true; cam.layers.mask = lm; }
   prints.draw();renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  if (invOpen) invPreview();
 }
 
 // rain streaks (1px lines in the low-res target)
@@ -58966,6 +59016,40 @@ const ICONS = {
 };
 { const U = (window.UIA && UIA.ICON) || {};   // items without their own module icon borrow the drawn set, so every item is distinct
   Object.assign(ICONS, { sword3: U.sunsword, bedroll: U.bedroll, stable: U.stable, cookpot: U.cookpot, armor: U.mail, armor2: U.plate, heart: U.heart, ember: U.ember, spur: U.spur, pearl: U.pearl, seal: U.seal, charm: U.charm, unknown: U.unknown }); }
+
+{ const dk = (c, f) => { const n = parseInt(c.slice(1), 16), r = (n >> 16) * f | 0, g = (n >> 8 & 255) * f | 0, b = (n & 255) * f | 0; return '#' + ((1 << 24) | (Math.min(255, r) << 16) | (Math.min(255, g) << 8) | Math.min(255, b)).toString(16).slice(1); };
+  const blade = (P, L, c, hilt = '#6b4428', guard = '#e0b24a', len = 13) => { L(4, 11, len, 2, dk(c, 1.25)); L(5, 11, len, 3, dk(c, 0.7)); L(3, 9, 6, 12, guard); L(1, 14, 4, 11, hilt); P(1, 14, guard); };
+  const K = {
+    blossom36: (P, L, R) => { blade(P, L, '#ffa4d4', '#7a3b56', '#ffe0f0'); P(9, 3, '#fff'); P(12, 6, '#ffd0ea'); P(7, 2, '#ffd0ea'); P(13, 1, '#ff7ab8'); },
+    ice36: (P, L, R) => { L(2, 14, 9, 7, '#6b4428'); R(7, 2, 7, 6, '#93f4ff'); R(7, 2, 7, 1, '#e8fdff'); R(13, 2, 1, 6, '#4aa7c0'); P(9, 4, '#fff'); P(11, 6, '#4aa7c0'); R(8, 8, 5, 1, '#4aa7c0'); },
+    tide36: (P, L, R) => { blade(P, L, '#42ebdf', '#1d4a5a', '#2f9bb5'); P(10, 5, '#e8fffb'); P(8, 7, '#e8fffb'); P(12, 2, '#9ffff4'); },
+    sun36: (P, L, R) => { L(1, 15, 11, 5, '#8a5a32'); R(11, 1, 3, 3, '#ffab57'); L(11, 4, 14, 1, '#ffd79a'); P(14, 1, '#fff1c8'); P(10, 6, '#ffd25a'); P(9, 5, '#ffd25a'); },
+    scrap: (P, L, R) => { R(6, 2, 7, 8, '#b06a44'); R(6, 2, 7, 1, '#ff8544'); R(12, 3, 1, 7, '#6e3a22'); P(8, 4, '#4a2a18'); P(10, 7, '#4a2a18'); L(3, 14, 7, 10, '#5a3a22'); R(5, 9, 3, 2, '#8d97a2'); },
+    thornknife: (P, L, R) => { L(6, 9, 11, 4, '#e9eef4'); L(7, 9, 11, 5, '#7c8a6a'); L(5, 8, 7, 10, '#a3cb60'); L(3, 12, 6, 9, '#4a6a2a'); P(4, 10, '#a3cb60'); P(3, 13, '#2f4a1a'); },
+    oath: (P, L, R) => { blade(P, L, '#ffce60', '#4a2a18', '#9a6a28'); P(9, 6, '#3a2a10'); P(10, 5, '#3a2a10'); P(11, 3, '#fff2c0'); },
+    edge: (P, L, R) => { blade(P, L, '#94e6ff', '#3a3e46', '#c9d1da', 14); P(13, 1, '#fff'); },
+    root: (P, L, R) => { blade(P, L, '#e9eef4', '#ffad42', '#8a5a32'); P(2, 12, '#ffad42'); P(3, 14, '#c26a1a'); P(1, 12, '#c26a1a'); },
+    crown36: (P, L, R) => { R(4, 3, 8, 10, '#ffc756'); R(2, 3, 3, 4, '#e0a43a'); R(11, 3, 3, 4, '#e0a43a'); R(6, 3, 4, 2, '#7a4a1a'); R(7, 6, 2, 6, '#fff0b8'); R(4, 12, 8, 1, '#a8701e'); P(5, 8, '#c22a2a'); P(10, 8, '#c22a2a'); },
+    bark: (P, L, R) => { R(5, 2, 6, 3, '#3aa58a'); R(3, 4, 10, 10, '#58dfbd'); R(3, 13, 10, 1, '#2a7a64'); R(7, 4, 2, 9, '#2a7a64'); P(4, 6, '#c9fff0'); P(11, 9, '#c9fff0'); R(6, 2, 4, 1, '#e0b24a'); },
+    coat: (P, L, R) => { R(4, 3, 8, 10, '#348b9a'); R(2, 3, 3, 5, '#2a6f7a'); R(11, 3, 3, 5, '#2a6f7a'); R(6, 3, 4, 2, '#1a3e46'); for (const [x, y] of [[5, 6], [10, 6], [5, 9], [10, 9], [5, 12], [10, 12], [7, 8], [8, 11]]) P(x, y, '#e0e8ea'); },
+    rack: (P, L, R) => { R(3, 8, 10, 4, '#d9a452'); R(3, 11, 10, 1, '#8a5a22'); for (const x of [3, 6, 9, 12]) R(x, 5, 1, 3, '#d9a452'); P(4, 4, '#ff7228'); P(7, 3, '#ff7228'); P(10, 4, '#c94a1a'); P(13, 4, '#ff9a4a'); P(7, 9, '#c22a2a'); },
+    helm: (P, L, R) => { R(4, 3, 8, 10, '#9a8a72'); R(5, 2, 6, 1, '#b8a88e'); R(4, 7, 8, 2, '#2a1c14'); R(7, 7, 2, 5, '#2a1c14'); R(4, 3, 8, 1, '#d9a452'); P(8, 1, '#ff7b22'); P(8, 0, '#ffd25a'); R(4, 12, 8, 1, '#5a4a3a'); },
+    grip: (P, L, R) => { R(3, 6, 7, 7, '#b14f30'); R(3, 3, 1, 4, '#b14f30'); R(5, 2, 1, 5, '#b14f30'); R(7, 2, 1, 5, '#b14f30'); R(9, 3, 1, 4, '#b14f30'); R(10, 7, 3, 2, '#b14f30'); R(3, 12, 7, 2, '#6a2a18'); P(5, 9, '#e0b24a'); P(8, 9, '#e0b24a'); },
+    boots: (P, L, R) => { R(3, 3, 4, 9, '#ae7049'); R(3, 11, 7, 3, '#ae7049'); R(9, 5, 4, 7, '#8a5434'); R(9, 11, 6, 3, '#8a5434'); R(3, 13, 7, 1, '#3a2418'); R(9, 13, 6, 1, '#3a2418'); R(3, 3, 4, 1, '#d9a070'); P(12, 7, '#e0e8ea'); },
+    cleaver: (P, L, R) => { L(2, 14, 11, 5, '#8a5a32'); R(9, 1, 5, 6, '#c9d1da'); R(12, 1, 2, 7, '#8d97a2'); P(9, 6, '#8d97a2'); P(6, 9, '#a1c685'); P(5, 10, '#a1c685'); P(10, 2, '#fff'); },
+    thorn36: (P, L, R) => { R(3, 3, 10, 10, '#87de92'); R(4, 2, 8, 1, '#87de92'); R(4, 13, 8, 1, '#87de92'); R(2, 4, 1, 8, '#87de92'); R(13, 4, 1, 8, '#87de92'); R(5, 5, 6, 6, '#4a8a4a'); L(5, 10, 10, 5, '#c8f5c0'); P(7, 6, '#c8f5c0'); P(9, 10, '#c8f5c0'); },
+    ward: (P, L, R) => { R(3, 3, 10, 10, '#bc813d'); R(4, 2, 8, 1, '#bc813d'); R(4, 13, 8, 1, '#bc813d'); R(2, 4, 1, 8, '#bc813d'); R(13, 4, 1, 8, '#bc813d'); R(7, 2, 2, 12, '#8a5a2a'); R(2, 7, 12, 2, '#8a5a2a'); R(7, 7, 2, 2, '#c9d1da'); },
+    crest: (P, L, R) => { R(3, 2, 10, 7, '#ffe381'); R(4, 9, 8, 2, '#ffe381'); R(5, 11, 6, 2, '#ffe381'); R(7, 13, 2, 2, '#ffe381'); R(3, 2, 10, 1, '#b8901e'); R(6, 5, 4, 4, '#ff9a2e'); P(8, 4, '#ff9a2e'); P(8, 9, '#ff9a2e'); P(5, 6, '#ff9a2e'); P(10, 6, '#ff9a2e'); P(7, 6, '#fff1a0'); },
+  };
+  for (const [id, f] of Object.entries(K)) ICONS['kit_' + id] = icon(f);
+  ICONS.gold = icon((P, L, R) => { R(4, 3, 8, 10, '#e0b24a'); R(3, 4, 10, 8, '#e0b24a'); R(5, 4, 6, 8, '#ffd96a'); R(7, 5, 2, 6, '#b8862a'); P(5, 5, '#fff3b0'); R(4, 12, 8, 1, '#9a6a1a'); });
+  // empty equipment slots show a faint outline of what goes there
+  const ghost = '#00000038';
+  Object.assign(ICONS, { eq_Head: icon((P, L, R) => { R(4, 3, 8, 10, ghost); R(4, 7, 8, 2, '#00000018'); }), eq_Chest: icon((P, L, R) => { R(4, 3, 8, 10, ghost); R(2, 3, 3, 5, ghost); R(11, 3, 3, 5, ghost); }),
+    eq_Hands: icon((P, L, R) => { R(3, 6, 7, 7, ghost); R(3, 3, 1, 4, ghost); R(5, 2, 1, 5, ghost); R(7, 2, 1, 5, ghost); R(9, 3, 1, 4, ghost); }), eq_Feet: icon((P, L, R) => { R(3, 3, 4, 11, ghost); R(3, 11, 7, 3, ghost); R(9, 5, 4, 9, ghost); R(9, 11, 6, 3, ghost); }),
+    eq_Sword: icon((P, L) => { L(4, 11, 13, 2, ghost); L(5, 11, 13, 3, ghost); L(3, 9, 6, 12, ghost); L(1, 14, 4, 11, ghost); }), eq_Shield: icon((P, L, R) => { R(3, 2, 10, 7, ghost); R(4, 9, 8, 2, ghost); R(5, 11, 6, 2, ghost); R(7, 13, 2, 2, ghost); }),
+    eq_Axe: icon((P, L, R) => { L(2, 14, 11, 5, ghost); R(9, 2, 5, 5, ghost); }) });
+}
 const swordIcon = () => state.swordLv >= 3 ? ICONS.sword3 : state.swordLv > 1 ? ICONS.sword2 : ICONS.sword;
 const RES_K = ['wood', 'stone', 'gel', 'chitin'];
 $('res').innerHTML = RES_K.map(k => `<span><img src="${ICONS[k]}" width="20" height="20" alt="${k}"><b id="r_${k}">0</b></span>`).join('');
@@ -64255,20 +64339,56 @@ const GEAR_INFO = { sword: 'Your blade. Tap for a combo, hold for a spinning str
 const swordName = () => ['Iron sword', 'Iron sword', 'Tempered blade', 'Sunforged blade'][state.swordLv] || 'Sword';
 function invCell(k, icon, count, label, cls = '') { return `<button class="it ${cls}" data-k="${k}" aria-label="${k}">${icon ? `<img src="${icon}" alt="">` : `<span class="ico" style="--i:url(${(window.UIA || { ICON: {} }).ICON[label] || ''})"></span>`}${count != null ? `<b>${count}</b>` : ''}</button>`; }
 function renderInv() {
-  const held = SLOTS[state.slot], R = state.relics || {}, C = state.camp || {};
-  let h = '<h3>Gear</h3><div class="ig">' + SLOTS.map(k => invCell(k, k === 'sword' ? swordIcon() : ICONS[k], ['torch', 'campfire', 'salve'].includes(k) ? state.inv[k] : null, '', (k === held ? 'held' : '') + (['torch', 'campfire', 'salve'].includes(k) && !state.inv[k] ? ' none' : ''))).join('')
-    + invCell('armor', state.armorLv > 1 ? ICONS.armor2 : ICONS.armor, null, '') + '</div>';
-  const q=progress();
-  h='<h3>Gold · '+q.gold+'</h3>'+h+'<h3>Outfit · ◆ worn</h3><div class="outfit15">'+(q.bag.map(kitCell).join('')||'Visit Mara west of the toll gate.')+'</div>';
-  h += '<h3>Materials</h3><div class="ig">' + RES_K.map(k => invCell(k, ICONS[k], state.inv[k] || 0, '', state.inv[k] ? '' : 'none')).join('') + '</div>';
-  const rk = Object.keys(RELICS); h += `<h3>Relics · ${rk.filter(k => R[k]).length}/${rk.length}</h3><div class="ig">` + rk.map(k => invCell('relic:' + k, R[k] ? ICONS[k] : ICONS.unknown, null, '', R[k] ? '' : 'none')).join('') + '</div>';
-  h += '<h3>Magic</h3><div class="ig">' + SPELLS.map((S, i) => invCell('spell:' + i, (window.UIA && UIA.ICON[S.icon]) || '', null, '', i === spellIdx() ? 'held' : '')).join('') + '</div>';
-  const ck = ['bedroll', 'stable', 'cookpot']; h += '<h3>Camp</h3><div class="ig">' + ck.map(k => invCell('camp:' + k, ICONS[k], null, '', C[k] ? '' : 'none')).join('') + '</div>';
-  $('invB').innerHTML = h+Thorn.inventory();
-  $('invB').querySelectorAll('.it').forEach(b => { b.onclick = () => { const same = invSel === b.dataset.k; invSel = b.dataset.k; invDetail(); if (same && INVACT) INVACT(); }; b.onfocus = b.onmouseenter = () => { invSel = b.dataset.k; invDetail(); }; });
-  if($('stew28'))$('stew28').onclick=Thorn.eat;
+  const held = SLOTS[state.slot], R = state.relics || {}, C = state.camp || {}, q = progress();
+  const cnt = k => ['torch', 'campfire', 'salve'].includes(k) ? state.inv[k] : null;
+  const kitIc = id => ICONS['kit_' + id] || ICONS.unknown;
+  const eqCell = sl => { const id = q.kit[sl]; if (id) return invCell('kit:' + id, kitIc(id), null, '', 'eq worn r-' + outfitting[id][2].toLowerCase());
+    if (sl === 'Chest') return invCell('armor', state.armorLv > 1 ? ICONS.armor2 : ICONS.armor, null, '', 'eq');
+    if (sl === 'Sword') return invCell('sword', swordIcon(), null, '', 'eq');
+    if (sl === 'Axe') return invCell('axe', ICONS.axe, null, '', 'eq');
+    return invCell('eq:' + sl, ICONS['eq_' + sl], null, '', 'eq empty'); };
+  $('eqL').innerHTML = ['Head', 'Chest', 'Hands', 'Feet'].map(eqCell).join('');
+  $('eqR').innerHTML = ['Sword', 'Shield', 'Axe'].map(eqCell).join('') + invCell('relics', ICONS.unknown, null, '', 'eq relicsum');
+  $('invGold').innerHTML = `<img src="${ICONS.gold}" alt="">${q.gold}`;
+  const rk = Object.keys(RELICS), found = rk.filter(k => R[k]).length;
+  $('invStats').innerHTML = `<span>♥ ${Math.round(state.hp)}</span><span>⚔ ×${bladePower()}</span><span>✦ ${found}/${rk.length}</span>`;
+  // the satchel: everything you carry, nine to a row, like a proper chest
+  const items = [];
+  for (const id of q.bag) if (!worn(id)) items.push(invCell('kit:' + id, kitIc(id), null, '', 'r-' + outfitting[id][2].toLowerCase()));
+  for (const k of RES_K) if (state.inv[k]) items.push(invCell(k, ICONS[k], state.inv[k], '', ''));
+  for (const k of rk) if (R[k]) items.push(invCell('relic:' + k, ICONS[k], null, '', 'relic'));
+  SPELLS.forEach((S, i) => { if (knows(i)) items.push(invCell('spell:' + i, (window.UIA && UIA.ICON[S.icon]) || '', null, '', i === spellIdx() ? 'held' : '')); });
+  for (const k of ['bedroll', 'stable', 'cookpot']) if (C[k]) items.push(invCell('camp:' + k, ICONS[k], null, '', ''));
+  const rows = Math.max(3, Math.ceil(items.length / 9)); while (items.length < rows * 9) items.push('<span class="it slot"></span>');
+  $('invB').innerHTML = '<div class="mcGrid">' + items.join('') + '</div>' + Thorn.inventory();
+  $('invH').innerHTML = '<div class="mcGrid">' + SLOTS.map((k, i) => invCell(k, k === 'sword' ? swordIcon() : ICONS[k], cnt(k), '', (k === held ? 'held' : '') + (cnt(k) === 0 ? ' none' : '')).replace('</button>', `<i class="hn">${i + 1}</i></button>`)).join('') + '<span class="it slot"></span>'.repeat(Math.max(0, 9 - SLOTS.length)) + '</div>';
+  $('inv').querySelectorAll('.it[data-k]').forEach(b => { b.onclick = () => { const same = invSel === b.dataset.k; invSel = b.dataset.k; $('inv').querySelectorAll('.it.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); invDetail(); if (same && INVACT) INVACT(); }; b.onfocus = b.onmouseenter = () => { invSel = b.dataset.k; invDetail(); }; });
+  if ($('stew28')) $('stew28').onclick = Thorn.eat;
   invDetail();
 }
+// ---- live character preview: the knight, lit on his own, turning slowly; drag to spin him
+const PREV = { rt: null, cam: null, lights: null, rot: 0, drag: null, buf: null, img: null };
+function invPreview() {
+  if (!invOpen) return; const cv = $('invPrev'); if (!cv || !cv.getClientRects().length) return;
+  const W = cv.width, H = cv.height;
+  if (!PREV.rt) { PREV.rt = new THREE.WebGLRenderTarget(W, H, { depthBuffer: true }); PREV.rt.texture.colorSpace = THREE.SRGBColorSpace; PREV.cam = new THREE.PerspectiveCamera(28, W / H, 0.1, 40); PREV.cam.layers.set(9);
+    const a = new THREE.HemisphereLight('#fff4e0', '#3a3040', 1.1), d = new THREE.DirectionalLight('#fff2dc', 1.9), d2 = new THREE.DirectionalLight('#9fc0ff', 0.8); d.position.set(2, 4, 3); d2.position.set(-3, 2, -2);
+    PREV.lights = new THREE.Group(); for (const l of [a, d, d2]) { l.layers.set(9); PREV.lights.add(l); } scene.add(PREV.lights); PREV.buf = new Uint8Array(W * H * 4); PREV.img = cv.getContext('2d').createImageData(W, H); }
+  knight.root.traverse(o => { if (o.isMesh) o.layers.enable(9); });
+  if (!PREV.drag) PREV.rot += 0.004;
+  const t = knight.root.getWorldPosition(new V3()), f = P.face + Math.PI * 0.15 + PREV.rot + Math.sin(performance.now() / 1600) * 0.12, dist = 4.6;
+  const ty = t.y + (state.mounted ? 0.95 : 0.88);
+  PREV.cam.position.set(t.x + Math.sin(f) * dist, ty + 0.7, t.z + Math.cos(f) * dist); PREV.cam.lookAt(t.x, ty, t.z); PREV.lights.position.copy(t); PREV.lights.rotation.y = f;
+  const fog = scene.fog, bg = scene.background, prev = renderer.getRenderTarget(), ac = renderer.autoClear, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+  scene.fog = null; scene.background = null; renderer.setRenderTarget(PREV.rt); renderer.setClearColor(0x000000, 0); renderer.autoClear = true; renderer.clear(); renderer.render(scene, PREV.cam);
+  renderer.readRenderTargetPixels(PREV.rt, 0, 0, W, H, PREV.buf);
+  renderer.setRenderTarget(prev); renderer.setClearColor(cc, ca); renderer.autoClear = ac; scene.fog = fog; scene.background = bg;
+  const d = PREV.img.data; for (let y = 0; y < H; y++) d.set(PREV.buf.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+  cv.getContext('2d').putImageData(PREV.img, 0, 0);
+}
+$('invPrev').addEventListener('pointerdown', e => { PREV.drag = { x: e.clientX, r: PREV.rot }; e.target.setPointerCapture(e.pointerId); e.preventDefault(); });
+$('invPrev').addEventListener('pointermove', e => { if (PREV.drag) PREV.rot = PREV.drag.r - (e.clientX - PREV.drag.x) * 0.025; });
+$('invPrev').addEventListener('pointerup', () => { PREV.drag = null; }); $('invPrev').addEventListener('pointercancel', () => { PREV.drag = null; });
 function invDetail() {
   const k = invSel, R = state.relics || {}, C = state.camp || {}; let t = '', act = null;
   if (SLOTS.includes(k)) { const n = ['torch', 'campfire', 'salve'].includes(k) ? ` · ${state.inv[k]} left` : '';
@@ -64277,15 +64397,19 @@ function invDetail() {
     else if (SLOTS[state.slot] !== k) act = ['Hold in hand', () => { selectSlot(SLOTS.indexOf(k)); renderInv(); }]; }
   else if(k.startsWith('kit:')){
     const id=k.slice(4),[name,slot,rarity,desc]=outfitting[id];
-    t='<b>'+name+'</b> · '+rarity+' · '+slot+'<br>'+desc;
+    t='<img class="dI" src="'+ICONS['kit_'+id]+'" alt=""><b>'+name+'</b> · '+rarity+' · '+slot+'<br>'+desc;
     act=[worn(id)?'Remove':'Equip',()=>equip(id)];
   }
+  else if (k.startsWith('eq:')) { const sl = k.slice(3), opts = progress().bag.filter(id => outfitting[id][1] === sl);
+    t = `<b>${sl} slot</b> · empty<br>` + (opts.length ? 'Tap one to wear it:<br>' + opts.map(id => `<button class="eqpick" data-id="${id}"><img src="${ICONS['kit_' + id]}" alt="">${outfitting[id][0]}</button>`).join('') : 'Nothing for this slot yet. Look for gear in chests, from guardians and at Mara’s stall.'); }
+  else if (k === 'relics') { const rk = Object.keys(RELICS), R2 = state.relics || {}; t = `<b>Relics · ${rk.filter(x => R2[x]).length} of ${rk.length}</b><br>` + rk.map(x => R2[x] ? RELICS[x].name : '???').join(' · ') + '<br>Found relics sit in your satchel; undiscovered ones wait in chests across the world.'; }
   else if (k === 'armor') t = `<b>${state.armorLv > 1 ? 'Scarab-plate armour' : 'Knight’s mail'}</b><br>${state.armorLv > 1 ? 'Chitin plates over mail. You take 30% less damage.' : 'Plain mail and surcoat. Craft Scarab-plate from 6 chitin, 6 stone and 2 gel.'}`;
   else if (RES_INFO[k]) t = `<b>${RES_INFO[k][0]}</b> · ${state.inv[k] || 0}<br>${RES_INFO[k][1]}`;
   else if (k.startsWith('relic:')) { const r = RELICS[k.slice(6)]; t = R[k.slice(6)] ? `<b>${r.name}</b><br>${r.perk}` : '<b>Undiscovered relic</b><br>Somewhere out there, in a chest. Explore the places in your journal.'; }
   else if (k.startsWith('spell:')) { const i = +k.slice(6), S = SPELLS[i]; t = `<b>${S.name}</b> · ${S.k}<br>${S.desc}<br>Recovers in ${S.cd} s. Cast with R, RT or the spell button; switch with G, D-pad down or the rune beside the button.`; if (i !== spellIdx()) act = ['Ready this spell', () => { state.spell = i; nextSpell(0); renderInv(); }]; }
   else if (k.startsWith('camp:')) { const c = RECIPES.find(r => r.k === k.slice(5)); t = `<b>${c.name}</b>${C[c.k] ? ' · built' : ''}<br>${c.desc}${C[c.k] ? '' : `<br>Needs ${Object.entries(c.need).map(([a, n]) => n + ' ' + a).join(', ')} (Craft, at camp).`}`; }
   INVACT = act ? act[1] : null; $('invD').innerHTML = t + (act ? `<br><button id="invA">${act[0]}</button>` : ''); if (act) $('invA').onclick = act[1];
+  $('invD').querySelectorAll('.eqpick').forEach(b => b.onclick = () => { equip(b.dataset.id); invSel = 'kit:' + b.dataset.id; invDetail(); });
 }
 function openInv() { if (!started || photo || editLayout) return; if (paused) closeMenu(); if ($('craft').style.display === 'block') toggleCraft(); document.dispatchEvent(new Event('wayfarer-release')); invOpen = true; paused = true; document.body.classList.add('paused'); $('inv').style.display = 'block'; renderInv(); SFX.click(); navShow(null); NAV.dir = 'u'; NAV.t = 0.5; }
 function closeInv() { invOpen = false; paused = false; document.body.classList.remove('paused'); $('inv').style.display = 'none'; last = performance.now(); navShow(null); }

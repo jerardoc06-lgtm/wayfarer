@@ -113,6 +113,9 @@ Canopies have ragged leaf clusters and clumpy light and shade. Trees bend from t
 ### Clarity
 Characters stand out from the world: the knight, horse, enemies, villagers and wildlife get a clean 1-pixel outline and a slight colour lift, chests and shrines you can use glow with a warm pulsing edge, and the ground's speckle is softened. Settings → Pixel size: Chunky, Balanced (default, sharper on phones) or Fine.
 
+### Inventory
+A Minecraft-style inventory: equipment slots (head, chest, hands, feet, sword, shield, axe) on either side of a live, turnable preview of your knight, your health, blade power and relic count beneath him, a nine-wide satchel grid with stack counts, the hotbar row, and a tooltip box. Tap an empty equipment slot to choose gear for it. Every outfit piece has its own icon.
+
 ### Credits
 - Music: *Atmospheric Adventures* by Rosentwig.
 - Sound effects: *Free Medieval Weapon Sounds* (moneywithjjcom) and *Nature & Weather SFX Lite* by VD Sounds. Royalty-free; included in the game only, not for redistribution on their own.
